@@ -1,0 +1,8 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "@HOME@/CLAUDE.md",
+    "@MEMORY_DIR@/MEMORY.md",
+    "@MEMORY_DIR@/feedback_logging_hierarchy.md"
+  ]
+}

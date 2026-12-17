@@ -1,0 +1,17 @@
+{
+  "env": {
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200k"
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"@MEMORY_DIR@/ops/context-guard.py\""
+          }
+        ]
+      }
+    ]
+  }
+}

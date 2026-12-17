@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.bak.*
+.DS_Store
+.metrics/
+target/
+*.egg-info/
+dist/
+build/
+.coverage
+presets.state.json
+tests/.tmp/

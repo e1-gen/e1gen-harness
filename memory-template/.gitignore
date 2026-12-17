@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+*.bak.*
+*.tmp
+.DS_Store
+.metrics/
+bb/presets.state.json
