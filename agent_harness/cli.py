@@ -12,7 +12,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from agent_harness.guards.context_guard import ContextGuard
+from agent_harness.guards.context_guard import ContextGuard, WINDOW_PROFILES
 from agent_harness.guards.secret_guard import scan_directory, scan_file
 from agent_harness.memory.router import MemoryRouter
 from agent_harness.memory.sync import MemorySyncer
@@ -125,19 +125,22 @@ def cmd_guard(args: argparse.Namespace) -> int:
 
 def cmd_budget(args: argparse.Namespace) -> int:
     """Analyze context usage and evaluate warning thresholds."""
-    guard = ContextGuard(
-        save_threshold=args.save_threshold,
-        hard_threshold=args.hard_threshold,
-        window_limit=args.window_limit,
-    )
+    if args.profile:
+        guard = ContextGuard.from_profile(args.profile)
+    else:
+        guard = ContextGuard(
+            save_threshold=args.save_threshold,
+            hard_threshold=args.hard_threshold,
+            window_limit=args.window_limit,
+        )
     tokens = args.tokens
     status = guard.check_tokens(tokens)
     print(f"Context Tokens: {status.used_tokens:,} / {status.window_limit:,} ({status.percentage}%)")
     if status.is_hard_limit:
-        print("STATUS: HARD THRESHOLD EXCEEDED (Immediate state handoff required)")
+        print("STATUS: ROTATION THRESHOLD EXCEEDED (Checkpoint state and rotate session)")
         return 2
     if status.is_save_needed:
-        print("STATUS: SAVE THRESHOLD REACHED (State persistence recommended)")
+        print("STATUS: CHECKPOINT THRESHOLD REACHED (State persistence recommended)")
         return 1
     print("STATUS: NOMINAL")
     return 0
@@ -224,9 +227,10 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_bud = sub.add_parser("budget", help="Check token context budget")
     p_bud.add_argument("tokens", type=int, help="Current token count")
-    p_bud.add_argument("--save-threshold", type=int, default=120_000)
-    p_bud.add_argument("--hard-threshold", type=int, default=185_000)
-    p_bud.add_argument("--window-limit", type=int, default=200_000)
+    p_bud.add_argument("--profile", choices=sorted(WINDOW_PROFILES), help="Named window profile (1m_frontier, 1m_workhorse, 200k_compact)")
+    p_bud.add_argument("--save-threshold", type=int, default=ContextGuard.DEFAULT_SAVE)
+    p_bud.add_argument("--hard-threshold", type=int, default=ContextGuard.DEFAULT_HARD)
+    p_bud.add_argument("--window-limit", type=int, default=ContextGuard.DEFAULT_WINDOW)
 
     p_scout = sub.add_parser("scout", help="Perform targeted search or citation check")
     p_scout.add_argument("file", help="File to search")

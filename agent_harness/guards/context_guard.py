@@ -1,7 +1,8 @@
 """Context budget guard and compaction resilience.
 
-Monitors token consumption and triggers state persistence before automatic
-context compaction occurs, preventing agent amnesia across long sessions.
+Monitors token consumption across 1M-token and compact-window models, triggering
+periodic state checkpoints and zero-amnesia thread rotations before automatic
+context compaction or overflow occurs.
 """
 from __future__ import annotations
 
@@ -10,6 +11,40 @@ import os
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+
+
+@dataclass(frozen=True)
+class WindowProfile:
+    name: str
+    window_limit: int
+    save_threshold: int
+    hard_threshold: int
+    description: str
+
+
+WINDOW_PROFILES: dict[str, WindowProfile] = {
+    "1m_frontier": WindowProfile(
+        name="1m_frontier",
+        window_limit=1_000_000,
+        save_threshold=250_000,
+        hard_threshold=800_000,
+        description="1M-context frontier orchestrators (250k checkpoints, 800k zero-amnesia rotation)",
+    ),
+    "1m_workhorse": WindowProfile(
+        name="1m_workhorse",
+        window_limit=1_000_000,
+        save_threshold=200_000,
+        hard_threshold=450_000,
+        description="1M-context high-throughput executors (200k-256k soft compaction, 450k rotation)",
+    ),
+    "200k_compact": WindowProfile(
+        name="200k_compact",
+        window_limit=200_000,
+        save_threshold=120_000,
+        hard_threshold=185_000,
+        description="Compact 200k-context legacy CLIs (120k save, 185k hard handoff)",
+    ),
+}
 
 
 @dataclass
@@ -24,9 +59,9 @@ class BudgetStatus:
 
 
 class ContextGuard:
-    DEFAULT_SAVE = 120_000
-    DEFAULT_HARD = 185_000
-    DEFAULT_WINDOW = 200_000
+    DEFAULT_SAVE = 250_000
+    DEFAULT_HARD = 800_000
+    DEFAULT_WINDOW = 1_000_000
 
     def __init__(
         self,
@@ -46,8 +81,22 @@ class ContextGuard:
             self.state_dir = Path(base) / "agent-ctxguard"
         self.state_dir.mkdir(parents=True, exist_ok=True)
 
+    @classmethod
+    def from_profile(cls, profile: str = "1m_frontier", state_dir: str | None = None) -> "ContextGuard":
+        """Create a ContextGuard from a named window profile."""
+        if profile not in WINDOW_PROFILES:
+            valid = ", ".join(sorted(WINDOW_PROFILES))
+            raise ValueError(f"Unknown context profile '{profile}'. Valid profiles: {valid}")
+        spec = WINDOW_PROFILES[profile]
+        return cls(
+            save_threshold=spec.save_threshold,
+            hard_threshold=spec.hard_threshold,
+            window_limit=spec.window_limit,
+            state_dir=state_dir,
+        )
+
     def check_tokens(self, tokens: int) -> BudgetStatus:
-        """Evaluate token count against warning and hard limits."""
+        """Evaluate token count against checkpoint/soft-compaction and rotation limits."""
         pct = (tokens / self.window_limit) * 100 if self.window_limit > 0 else 0.0
         return BudgetStatus(
             used_tokens=tokens,
@@ -64,20 +113,20 @@ class ContextGuard:
         return max(1, len(text) // 4)
 
     def generate_hook_output(self, session_id: str, tokens: int, memory_dir: str | None = None) -> dict:
-        """Format UserPromptSubmit hook response for Claude Code or similar CLIs."""
+        """Format UserPromptSubmit hook response for agent CLIs and orchestrators."""
         status = self.check_tokens(tokens)
         msg_parts = []
 
         if status.is_hard_limit:
             msg_parts.append(
                 f"[CRITICAL CONTEXT WARNING: {tokens:,} / {self.window_limit:,} tokens (~{status.percentage}%)]\n"
-                "Context limit is imminent. Immediately save your active task state to HANDOFF.md "
-                "and conclude current work to avoid state truncation."
+                "Rotation threshold reached. Immediately checkpoint bounded state to HANDOFF.md "
+                "or heavy-<PROJECT>.md and rotate to a fresh session without context loss."
             )
         elif status.is_save_needed:
             msg_parts.append(
                 f"[CONTEXT BUDGET NOTICE: {tokens:,} / {self.window_limit:,} tokens (~{status.percentage}%)]\n"
-                "Approaching compaction threshold. Please update CHANGELOG.md and save active decisions."
+                "Checkpoint threshold reached. Persist active decisions to PROJECT_LOG.md / HANDOFF.md."
             )
 
         additional_context = "\n".join(msg_parts) if msg_parts else None

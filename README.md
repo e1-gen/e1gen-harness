@@ -1,85 +1,91 @@
-# Agent Harness
+# e1gen-harness
 
-**Enterprise-grade Autonomous Multi-Agent Engineering Framework**
+**Production Autonomous Multi-Agent Engineering Harness (1M-Context Native · 8-Layer Persistent Memory · Independent QA Gates)**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![Quality Gate: UB-Mode](https://img.shields.io/badge/Quality%20Gate-UB--Mode%20Passed-brightgreen.svg)](docs/UB_MODE.md)
 
-Agent Harness is a lightweight, production-ready framework for running autonomous coding agents across long-running tasks. It solves the critical failure modes of modern agentic workflows: **context amnesia, token budget exhaustion, leaked credentials, and uncontrolled code complexity**.
+`e1gen-harness` is a lightweight, zero-dependency framework for running autonomous coding and research agents continuously across 20+ production repositories. It solves the real failure modes of long-horizon multi-agent engineering: **context amnesia across compactions and session rotations, runaway token/GPU spend, self-approved broken code, leaked credentials, and zombie background processes**.
 
 ---
 
-## 🏛 Architecture Overview
+## Architecture Overview
 
+```text
+                      ┌────────────────────────────────────────────────┐
+                      │       3-Tier Autonomous Agent Hierarchy        │
+                      │  Demiurge (Architect) -> Project Masters       │
+                      │    -> Fresh Ephemeral Executors (1/task)       │
+                      │    -> Independent QA Reviewer (VERDICT: PASS)  │
+                      └───────────────────────┬────────────────────────┘
+                                              │
+        ┌─────────────────────────────────────┼─────────────────────────────────────┐
+        ▼                                     ▼                                     ▼
+┌───────────────────────────┐   ┌───────────────────────────────┐   ┌───────────────────────────┐
+│ 8-Layer Persistent Memory │   │  1M-Token Context Lifecycle   │   │   Scout Reconnaissance    │
+│ 1. Master Map (CLAUDE.md) │   │  - 1M Frontier: 250k ckpt /   │   │  - Bounded Large-File &   │
+│ 2. Repo AGENTS.md Rules   │   │    800k zero-amnesia rotation │   │    Log Extraction         │
+│ 3. MEMORY.md Router       │   │  - 1M Workhorse: 200-256k     │   │  - Line-Verified Citations│
+│ 4. Domain Leaf Cards      │   │    soft compact / 450k rotate │   │    (±5 line verification) │
+│ 5. Semantic Recall (RAG)  │   │  - Optional 200k Compact CLI  │   │  - ~95% Context Saved     │
+│ 6. Master Notes (<=3.5KB) │   │  - Auto-Archive on Rotation   │   │  - Pre-Tool Size Hints    │
+│ 7. Task HANDOFF.md        │   │                               │   │                           │
+│ 8. PROJECT_LOG / WORKLOG  │   │                               │   │                           │
+└───────────────────────────┘   └───────────────────────────────┘   └───────────────────────────┘
+        │                                     │                                     │
+        └─────────────────────────────────────┼─────────────────────────────────────┘
+                                              ▼
+                      ┌────────────────────────────────────────────────┐
+                      │   Deterministic Quality, QA & Security Gates   │
+                      │  - Independent Reviewer Gate (Author != QA)    │
+                      │  - UB-Mode: TDD + CC <= 10 + 0 Duplication     │
+                      │  - Zero-Leak Secret Scanner (0 Dependencies)   │
+                      │  - Daemon Registry & GPU Lease Teardown Guards │
+                      └────────────────────────────────────────────────┘
 ```
-                      ┌────────────────────────────────────────┐
-                      │        Agent Orchestrator / IDE        │
-                      │         (bb, Claude Code, opencode)    │
-                      └───────────────────┬────────────────────┘
-                                          │
-            ┌─────────────────────────────┼────────────────────────────┐
-            ▼                             ▼                            ▼
-┌───────────────────────┐   ┌───────────────────────────┐   ┌───────────────────────┐
-│  Tiered Shared Memory │   │   Context Budget Guard    │   │  Scout Reconnaissance │
-│  - MEMORY.md Router   │   │   - 120k Soft Save Limit  │   │  - Large File Read    │
-│  - Leaf Node Specs    │   │   - 185k Hard Eviction    │   │  - Line-Verified      │
-│  - HANDOFF.md State   │   │   - PreCompaction Hooks   │   │    Citations (±3 lines)
-│  - Git Auto-Sync      │   │   - Zero-Amnesia Handoff  │   │  - 95% Context Saved  │
-└───────────────────────┘   └───────────────────────────┘   └───────────────────────┘
-            │                             │                            │
-            └─────────────────────────────┼────────────────────────────┘
-                                          ▼
-                      ┌────────────────────────────────────────┐
-                      │         UB-Mode Quality Gates          │
-                      │  - TDD Test Suite 100% Green           │
-                      │  - Automated Secret Scan (0 Leaks)     │
-                      │  - Complexity & Duplication Checker    │
-                      └────────────────────────────────────────┘
-```
 
 ---
 
-## 🚀 Key Features
+## Key Capabilities
 
-### 1. Tiered Shared Memory & Router
-- **Hierarchical Indexing**: Single root `MEMORY.md` router maps to domain-specific leaf cards (`project_*.md`, `feedback_*.md`).
-- **Resilient Handoffs**: Structured `HANDOFF.md` preserving goal, key decisions, blockers, and next steps across session compactions.
-- **Git-Backed Durability**: Multi-machine state synchronization with rebase autostash and conflict avoidance.
+### 1. Custom 8-Layer Persistent Memory Architecture
+Prevents context loss across long-horizon runs, soft compactions, and full thread rotations without requiring an external database service:
+1. **Always-Loaded Master Map (`CLAUDE.md` / `AGENTS.md`)** — hard size-budgeted topology of products, hosts, and global invariants.
+2. **Repo-Local Rules (`{repo}/AGENTS.md`)** — per-project contracts, commands, and safety boundaries.
+3. **Canonical Router (`MEMORY.md`)** — single-line index pointing to leaf cards.
+4. **Domain Leaf Cards (`project_*.md`, `feedback_*.md`, `ref_*.md`)** — loaded on demand, never bloating the prompt.
+5. **Semantic Recall (`memrag`)** — hybrid vector + full-text search across memory cards and project logs when no direct route exists.
+6. **Per-Master Bounded State (`masters/heavy-<PROJECT>.md` ≤ 3.5 KB)** — live operational snapshot auto-archived into `masters/history/*_history.md` on rotation.
+7. **Per-Task Executor Snapshot (`{repo}/HANDOFF.md` ≤ 3.5 KB)** — structured goal, decisions, blockers, and verification receipts (`HANDOFF_history.md`).
+8. **Chronological Audit Trail (`{repo}/PROJECT_LOG.md` + cross-project `WORKLOG.md`)** — append-only, git-backed durability across machines.
 
-### 2. Context Budget & Compaction Resilience
-- **Proactive Token Monitoring**: Tracks session token consumption in real time.
-- **Threshold Escalation**:
-  - `120k tokens`: Emits advisory notice to save active decisions to `CHANGELOG.md`.
-  - `185k tokens`: Emits critical alert to trigger handoff before window compaction (200k ceiling).
-- **Native CLI Hooks**: Plugs into `UserPromptSubmit` for Claude Code and custom orchestrators.
+### 2. 1M-Token Context Lifecycle & Window Profiles
+Replaces brittle 200k hard ceilings with declarative per-model profiles (`ContextGuard.from_profile(...)`):
+- **`1m_frontier` (default — 1,000,000 window):** Periodic state checkpointing at **250k tokens**, seamless zero-amnesia thread rotation at **800k tokens** with automatic archival of bounded notes.
+- **`1m_workhorse` (1,000,000 window):** Proactive soft compaction at **200k–256k tokens** (retaining recent context + pre-compaction notes), rotation at **450k tokens**.
+- **`200k_compact` (optional legacy profile):** `120k` save / `185k` hard handoff for compact-window CLIs.
 
-### 3. Scout Reconnaissance Pattern
-- **Targeted Reading**: Prevents blowing 50k+ tokens reading giant logs or files into context.
-- **Line-Verified Citations**: Automatically verifies whether claimed quotes actually exist in target files within ±5 lines.
-- **Smart Pre-Tool Hints**: Warns when an agent attempts unmetered reading of files >40 KB.
+### 3. 3-Tier Autonomous Hierarchy & Independent QA Gate
+- **Demiurge (Cross-Project Architect):** Coordinates autonomous project masters, budgets, and cross-repo decisions.
+- **Project Masters:** Own each repository's backlog, write acceptance criteria, and dispatch isolated workers.
+- **Fresh Ephemeral Executors:** One clean session per task — never inheriting stale state from unrelated work.
+- **Independent Reviewer Gate (`Author != QA`):** Authors **never** mark their own work `done`. A separate reviewer model runs deterministic checks (`ub-mode`, complexity, duplication, E2E/contract verification) and only marks `done` after an evidence-backed `VERDICT: PASS`.
 
-### 4. Model Rotation Policy
-- **Model Tiers**:
-  - **Frontier**: High-ambiguity architecture & deep reasoning (Claude 3.5 Sonnet, GPT-4o).
-  - **Workhorse**: Rapid test execution, refactoring, and bug fixes (DeepSeek V3, Claude 3.5 Haiku).
-  - **Scout**: High-speed log analysis, search, and citation extraction (Flash, Mini).
-- **Dynamic Fallback**: Seamless fallback on rate limits (HTTP 429) or context overflow.
+### 4. Multi-Tier 1M Model Rotation Policy
+- **Frontier (`1M` window, `800k` safe budget):** Architecture, planning, high-ambiguity debugging (`gemini-4-hydrogen`, `gemini-4-neon`).
+- **Workhorse (`1M` window, `450k` safe budget):** High-throughput coding, refactoring, and test execution (`deepseek-v4.1-flash`, `muse-ember-1.1`).
+- **Independent Reviewer (`1M` window):** Dedicated verification and code-audit model (`mimo-v2.6-flash`).
+- **Scout (`1M` window):** Fast log reconnaissance, targeted extraction, and line-verified citations (`±5` lines, saving ~95% of context).
 
-### 5. UB-Mode Quality Gates
-- **Engineering Discipline**: Strict adherence to Robert C. Martin's principles:
-  1. *First Make it Work* (TDD, all tests green).
-  2. *Then Make it Right* (Refactor, complexity limits).
-  3. *Follow Practice* (0 secrets, clean diffs).
-- **Secret Scanning Guard**: Built-in credential scanner catching JWTs, API keys, private keys, and cloud tokens with zero dependencies.
+### 5. Deterministic Quality & Security Gates
+- **UB-Mode Discipline:** *First Make it Work* (TDD, 100% green tests) → *Then Make it Right* (cyclomatic complexity ≤ 10, zero duplication) → *Follow Practice* (zero secret leaks, clean diffs).
+- **Zero-Dependency Secret Guard:** Catches API keys, JWTs, private keys, and cloud tokens before commits or public exports.
+- **Operational Safety Guards:** Declarative daemon/cron registry and lock-gated GPU session leases with guaranteed `finally` teardown.
 
 ---
 
-## 📦 Installation & Quickstart
-
-### Standard Python Package
-
-Install via `pip` (Python 3.9+):
+## Installation & Quickstart
 
 ```bash
 git clone https://github.com/e1-gen/e1gen-harness.git
@@ -87,7 +93,7 @@ cd e1gen-harness
 pip install -e .
 ```
 
-### Self-Contained Installer (Linux / macOS / WSL2)
+Self-contained Linux / macOS / WSL2 setup:
 
 ```bash
 ./install.sh
@@ -95,83 +101,68 @@ pip install -e .
 
 ---
 
-## 💻 CLI Reference
+## CLI Reference
 
-### 1. Initialize Shared Memory
 ```bash
+# 1. Initialize shared memory router
 agent-harness init --path ~/.agent-memory
-```
 
-### 2. Run Environment & Memory Audit
-```bash
+# 2. Audit memory links & environment health
 agent-harness doctor --memory-dir ~/.agent-memory
-```
 
-### 3. Audit Context Token Budget
-```bash
-agent-harness budget 135000
-# Returns exit code 1 if SAVE threshold reached, 2 if HARD limit exceeded
-```
+# 3. Check 1M-context budget (profiles: 1m_frontier [default], 1m_workhorse, 200k_compact)
+agent-harness budget 300000                          # exit 1 (250k checkpoint reached)
+agent-harness budget 850000                          # exit 2 (800k rotation triggered)
+agent-harness budget 220000 --profile 1m_workhorse   # exit 1 (200k soft compaction)
 
-### 4. Targeted Scout Reconnaissance
-```bash
-# Search for occurrences in large files with bounded context
+# 4. Targeted Scout reconnaissance & ±5-line citation verification
 agent-harness scout /var/log/app.log --query "ConnectionTimeout" --context 3
-
-# Verify a quoted claim against the codebase
 agent-harness scout src/auth.py --verify-quote "jwt.decode(token)" --line 42
-```
 
-### 5. Scan for Secrets & Credential Leaks
-```bash
+# 5. Zero-leak secret scan
 agent-harness guard .
-```
 
-### 6. Model Rotation Recommendation
-```bash
-agent-harness rotate "refactor authentication database" --tokens 140000
-```
+# 6. Model tier recommendation (frontier / workhorse / reviewer / scout)
+agent-harness rotate "independent QA code review"
+agent-harness rotate "design distributed index" --tokens 400000
 
-### 7. Run UB-Mode Quality Gate
-```bash
+# 7. Run UB-Mode quality gate
 agent-harness quality --root .
 ```
 
 ---
 
-## 📂 Directory Structure
+## Directory Structure
 
-```
-agent-harness/
-├── agent_harness/              # Core Python package (Zero dependencies)
-│   ├── cli.py                  # CLI command implementation
-│   ├── guards/                 # Context guard, secret scanner, budget tracker
-│   ├── memory/                 # Memory router, sync engine, handoff manager
-│   ├── policies/               # Model tiers and rotation escalation
+```text
+e1gen-harness/
+├── agent_harness/              # Core Python package (zero external runtime dependencies)
+│   ├── cli.py                  # Unified CLI entry point
+│   ├── guards/                 # 1M/200k ContextGuard profiles, SecretGuard, BudgetGuard
+│   ├── memory/                 # Memory router, git sync engine, bounded HANDOFF manager
+│   ├── policies/               # 1M-context multi-tier model catalog & rotation policy
 │   ├── quality/                # UB-Mode quality gate runner
-│   └── scout/                  # Scout reconnaissance and citation verification
-├── bb/                         # BB IDE orchestrator presets and instructions
-├── config/                     # Claude and opencode agent configurations & skills
-├── docs/                       # Technical architecture and design docs
-├── memory-template/            # Production template for shared memory tree
-├── scripts/                    # Configuration merging and rendering helpers
-├── tests/                      # 100% green test suite
-├── install.sh                  # Idempotent Linux / WSL installer
-└── pyproject.toml              # Build specification
+│   └── scout/                  # Scout reconnaissance & line-verified citation engine
+├── bb/                         # Multi-agent orchestrator instructions & presets
+├── config/                     # Agent configurations & reusable skills
+├── docs/                       # Architecture, context budget, hooks & QA docs
+├── memory-template/            # Production template for the 8-layer memory tree
+├── scripts/                    # Config merge & rendering helpers
+├── tests/                      # Automated unit test suite
+├── install.sh                  # Idempotent installer
+└── pyproject.toml              # Build configuration
 ```
 
 ---
 
-## 🧪 Testing
-
-Run the test suite:
+## Testing
 
 ```bash
-python3 -m unittest discover -s tests
+python3 -m unittest discover -s tests -v
 ```
 
 ---
 
-## 📄 License
+## License
 
 Licensed under the [MIT License](LICENSE).

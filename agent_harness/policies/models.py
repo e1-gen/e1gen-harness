@@ -1,7 +1,8 @@
-"""Model tiers, context limits, and rotation policy.
+"""Model tiers, 1M-context limits, and rotation policy.
 
-Implements model hierarchy and dynamic escalation/fallback policies to optimize
-task speed, reasoning fidelity, context budget, and API expenditure.
+Implements a multi-tier autonomous hierarchy (Frontier Orchestrators, Workhorse
+Executors, Independent QA Reviewers, and High-Speed Scouts) with dynamic
+escalation and fallback on rate limits or context-rotation thresholds.
 """
 from __future__ import annotations
 
@@ -10,9 +11,10 @@ from enum import Enum
 
 
 class ModelTier(str, Enum):
-    FRONTIER = "frontier"      # Complex architecture, high-ambiguity reasoning
-    WORKHORSE = "workhorse"    # Code implementation, bug fixing, test execution
-    SCOUT = "scout"            # Log parsing, targeted file read, citation verification
+    FRONTIER = "frontier"      # Demiurge / flagship masters: architecture & deep reasoning
+    WORKHORSE = "workhorse"    # Ephemeral executors: code implementation, tests & fixes
+    REVIEWER = "reviewer"      # Independent QA gate: never shares author session
+    SCOUT = "scout"            # Log reconnaissance, targeted file read & citation verification
 
 
 @dataclass
@@ -26,42 +28,50 @@ class ModelSpec:
 
 
 DEFAULT_MODELS: dict[str, ModelSpec] = {
-    "claude-3-5-sonnet": ModelSpec(
-        name="claude-3-5-sonnet",
+    "gemini-4-hydrogen": ModelSpec(
+        name="gemini-4-hydrogen",
         tier=ModelTier.FRONTIER,
-        context_window=200_000,
-        safe_budget=120_000,
+        context_window=1_000_000,
+        safe_budget=800_000,
         cost_multiplier=1.0,
-        provider="anthropic",
+        provider="google",
     ),
-    "gpt-4o": ModelSpec(
-        name="gpt-4o",
+    "gemini-4-neon": ModelSpec(
+        name="gemini-4-neon",
         tier=ModelTier.FRONTIER,
-        context_window=128_000,
-        safe_budget=90_000,
-        cost_multiplier=0.9,
-        provider="openai",
+        context_window=1_000_000,
+        safe_budget=800_000,
+        cost_multiplier=1.1,
+        provider="google",
     ),
-    "deepseek-chat": ModelSpec(
-        name="deepseek-chat",
+    "deepseek-v4.1-flash": ModelSpec(
+        name="deepseek-v4.1-flash",
         tier=ModelTier.WORKHORSE,
-        context_window=128_000,
-        safe_budget=95_000,
-        cost_multiplier=0.1,
+        context_window=1_000_000,
+        safe_budget=450_000,
+        cost_multiplier=0.08,
         provider="deepseek",
     ),
-    "claude-3-5-haiku": ModelSpec(
-        name="claude-3-5-haiku",
+    "muse-ember-1.1": ModelSpec(
+        name="muse-ember-1.1",
         tier=ModelTier.WORKHORSE,
-        context_window=200_000,
-        safe_budget=130_000,
-        cost_multiplier=0.25,
-        provider="anthropic",
+        context_window=1_048_576,
+        safe_budget=450_000,
+        cost_multiplier=0.15,
+        provider="muse",
+    ),
+    "mimo-v2.6-flash": ModelSpec(
+        name="mimo-v2.6-flash",
+        tier=ModelTier.REVIEWER,
+        context_window=1_048_576,
+        safe_budget=450_000,
+        cost_multiplier=0.05,
+        provider="xiaomi",
     ),
     "scout-flash": ModelSpec(
         name="scout-flash",
         tier=ModelTier.SCOUT,
-        context_window=1_000_000,
+        context_window=1_048_576,
         safe_budget=800_000,
         cost_multiplier=0.03,
         provider="google",
@@ -82,18 +92,21 @@ class ModelRotationPolicy:
         """Recommend optimal model given task classification, context size, and priority."""
         task_lower = task_type.lower()
 
+        # Independent QA / code review gate (separate model from author)
+        if any(w in task_lower for w in ("review", "qa", "audit", "verify")):
+            return self._find_first(ModelTier.REVIEWER)
+
         # Fast scout for reconnaissance, logs, search
         if any(w in task_lower for w in ("scout", "log", "search", "grep", "read_large")):
             return self._find_first(ModelTier.SCOUT)
 
-        # Workhorse for pure test runs or simple maintenance
-        if any(w in task_lower for w in ("test", "format", "lint", "dryer", "crapper")):
+        # Workhorse for execution, testing, refactoring, linting
+        if any(w in task_lower for w in ("test", "format", "lint", "dryer", "crapper", "implement", "fix")):
             return self._find_first(ModelTier.WORKHORSE)
 
-        # Check if approaching budget limits
+        # Check if approaching 1M frontier rotation threshold (800k)
         frontier = self._find_first(ModelTier.FRONTIER)
         if current_tokens >= frontier.safe_budget:
-            # Shift to high-window scout or compact workhorse
             return self._find_first(ModelTier.SCOUT)
 
         return frontier
@@ -103,7 +116,7 @@ class ModelRotationPolicy:
         spec = self.catalog.get(failed_model)
         tier = spec.tier if spec else ModelTier.FRONTIER
 
-        # Try to find another model in the same tier from different provider
+        # Try another model in the same tier first
         for candidate in self.catalog.values():
             if candidate.name != failed_model and candidate.tier == tier:
                 return candidate

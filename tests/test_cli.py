@@ -21,9 +21,16 @@ class TestCLI(unittest.TestCase):
             self.assertEqual(main(["doctor", "--memory-dir", mem_path]), 0)
 
     def test_cli_budget(self):
-        self.assertEqual(main(["budget", "50000"]), 0)
-        self.assertEqual(main(["budget", "130000"]), 1)
-        self.assertEqual(main(["budget", "190000"]), 2)
+        # Default 1M frontier profile (250k checkpoint, 800k rotation)
+        self.assertEqual(main(["budget", "150000"]), 0)
+        self.assertEqual(main(["budget", "300000"]), 1)
+        self.assertEqual(main(["budget", "850000"]), 2)
+        # Compact 200k profile
+        self.assertEqual(main(["budget", "130000", "--profile", "200k_compact"]), 1)
+        self.assertEqual(main(["budget", "190000", "--profile", "200k_compact"]), 2)
+        # Workhorse 1M profile (200k soft compaction, 450k rotation)
+        self.assertEqual(main(["budget", "220000", "--profile", "1m_workhorse"]), 1)
+        self.assertEqual(main(["budget", "460000", "--profile", "1m_workhorse"]), 2)
 
     def test_cli_guard_clean_and_dirty(self):
         with tempfile.TemporaryDirectory() as tmp:

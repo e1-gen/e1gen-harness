@@ -1,57 +1,58 @@
 # Architecture
 
-```
-                 +----------------------+
-                 |   private Git repo   |
-                 |   (memory)           |
-                 +----------+-----------+
-                            |
-          +-----------------+-----------------+
-          |                 |                 |
-     ~/CLAUDE.md       MEMORY.md         leaf files
-     (master map)      (router)       (user/feedback/
-                                     project/reference)
-          |                 |                 |
-          +-----------------+-----------------+
-                            |
-              +-------------+-------------+
-              |                           |
-       Claude Code                   opencode
-   ~/.claude/CLAUDE.md            ~/.config/opencode/
-   ~/.claude/settings.json        opencode.json
-   hooks: context-guard           instructions[]
-              |
-           bb threads
-      (executors, masters)
+```text
+                      +-----------------------------------+
+                      |    Private Git Memory Repository  |
+                      |      (8-Layer Persistent Tree)    |
+                      +-----------------+-----------------+
+                                        |
+         +------------------------------+------------------------------+
+         |                              |                              |
+   ~/CLAUDE.md                  memory/MEMORY.md               Domain Leaves
+   ~/AGENTS.md                  (1-line router)           (project_*/feedback_*/
+   (master map)                         |                   ref_* + memrag RAG)
+         |                              |                              |
+         +------------------------------+------------------------------+
+                                        |
+         +------------------------------+------------------------------+
+         |                              |                              |
+   Demiurge & Masters          Ephemeral Executors            Independent QA Gate
+   (1M Frontier:               (1M Workhorse:                 (Separate Reviewer:
+    250k ckpt / 800k rotate)    200-256k soft / 450k rotate)   VERDICT: PASS)
+   heavy-<PROJECT>.md <=3.5KB   {repo}/HANDOFF.md <=3.5KB      ub-mode + E2E QA
+   -> history/*_history.md      -> {repo}/PROJECT_LOG.md       -> marks done
 ```
 
-## Why files, not a service
+## Why Plain Files + Git (Not a Heavy Service)
 
-- Every agent can read plain files; no adapter or sync daemon is required.
-- Git gives history, diffs, backup and a natural review surface.
-- Moving to another machine is a clone plus `install.sh`.
-- The always-loaded part is small; everything else is read on demand.
+- Every CLI agent (Antigravity, Pi, Codex, opencode, Claude Code) reads plain Markdown directly without custom adapters.
+- Git provides immutable history, diffs, cross-host sync, and zero-loss archival (`*_history.md`).
+- Always-loaded context stays strictly bounded; domain cards and logs are retrieved on demand via `MEMORY.md` or semantic search (`memrag`).
 
-## Components
+## The 8-Layer Memory Stack
 
-| Component | Path | Purpose |
-|---|---|---|
-| master map | `~/CLAUDE.md` | current products/hosts/rules; always loaded |
-| agents link | `~/AGENTS.md` | symlink so Codex/opencode-style agents read the same map |
-| memory index | `memory/MEMORY.md` | router: one line per leaf |
-| leaves | `memory/*_*.md` | durable knowledge, read only when routed |
-| sync | `memory/ops/memory-sync.sh` | fetch, merge, commit, push, verify |
-| context guard | `memory/ops/context-guard.py` | save/re-read state around compaction |
-| budget check | `memory/ops/context-budget-check.py` | warn when always-loaded files grow |
-| Claude config | `~/.claude/settings.json` | hooks and compaction window |
-| opencode config | `~/.config/opencode/opencode.json` | instruction paths |
-| skills | `~/.claude/skills`, `~/.agents/skills` | reusable instructions |
-| bb instructions | `memory/bb/*.md` | executor/master/demiurge prompts |
+| Layer | Canonical Path | Update Policy |
+|---:|---|---|
+| 1 | `~/CLAUDE.md` (`~/AGENTS.md` symlink) | Always loaded; hard size budget |
+| 2 | `{repo}/AGENTS.md` | Repo-local operational rules & safety boundaries |
+| 3 | `memory/MEMORY.md` | Single-line router index |
+| 4 | `memory/{project,feedback,ref}_*.md` | Loaded on demand; state replaced cleanly |
+| 5 | Semantic recall (`memrag`) | Hybrid vector/FTS fallback across memory & logs |
+| 6 | `memory/masters/heavy-<PREFIX>.md` | Bounded ≤3.5 KB snapshot; full history auto-archived |
+| 7 | `{repo}/HANDOFF.md` | Bounded ≤3.5 KB executor handoff (`HANDOFF_history.md`) |
+| 8 | `{repo}/PROJECT_LOG.md`, `WORKLOG.md` | Append-only chronological audit trail |
 
-## Invariants
+## Context Lifecycle Profiles (1M-Native)
 
-1. The memory tree is private and tokenless in its remote URL.
-2. Always-loaded files have hard size limits.
-3. A fact has exactly one canonical home.
-4. The sync never resets or deletes local work.
-5. Hooks never block an agent turn.
+| Profile | Window | Checkpoint / Soft Compact | Rotation / Hard Handoff | Typical Role |
+|---|---:|---:|---:|---|
+| `1m_frontier` (default) | 1,000,000 | 250,000 | 800,000 | Demiurge & flagship project masters |
+| `1m_workhorse` | 1,000,000 | 200,000–256,000 | 450,000 | Ephemeral task executors & reviewers |
+| `200k_compact` | 200,000 | 120,000 | 185,000 | Compact-window legacy CLIs |
+
+## Core Invariants
+
+1. **Zero amnesia:** Every rotation archives bounded state into `*_history.md` before launching the successor session.
+2. **Author never self-approves:** Only an independent reviewer agent marks a task `done` after `VERDICT: PASS`.
+3. **Zero leaked secrets:** Credentials live outside repositories and are verified by automated zero-dependency secret scanners.
+4. **No zombie resources:** Background daemons require registry entries; GPU sessions run inside locked `try/finally` leases.
