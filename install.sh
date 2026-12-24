@@ -160,6 +160,7 @@ ensure_memory_repo() {
 
   copy_tree_no_clobber "$SCRIPT_DIR/memory-template" "$MEMORY_DIR"
   copy_tree_no_clobber "$SCRIPT_DIR/bb" "$MEMORY_DIR/bb"
+  copy_tree_no_clobber "$SCRIPT_DIR/templates" "$MEMORY_DIR/templates"
 
   # An empty remote may default to another branch name. Keep that name unless the user
   # explicitly asked for a different branch with MEMORY_BRANCH.
@@ -418,6 +419,8 @@ check_all() {
   fi
   check_file "ub-mode skill" "$HOME/.claude/skills/ub-mode/SKILL.md" || failures=$((failures + 1))
   check_file "memory-audit skill" "$HOME/.claude/skills/agent-memory-audit/SKILL.md" || failures=$((failures + 1))
+  check_file "product template" "$MEMORY_DIR/templates/PRODUCT.md" || failures=$((failures + 1))
+  check_file "verify template" "$MEMORY_DIR/templates/verify/SKILL.md" || failures=$((failures + 1))
 
   if [[ -d "$MEMORY_DIR/.git" ]]; then
     say "OK   memory git: branch $(git -C "$MEMORY_DIR" symbolic-ref --short HEAD 2>/dev/null || printf 'detached')"

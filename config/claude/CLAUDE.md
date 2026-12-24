@@ -23,6 +23,8 @@ Claude Code, opencode and bb threads use the same files. There is no per-agent m
 Update a leaf only with recurring knowledge. Replace state instead of appending a changelog.
 Never delete history; mark superseded entries and link to the current canon.
 
+Per-repository canon: `docs/PRODUCT.md` (product), `docs/DESIGN.md` (UI), `docs/SECURITY.md` (auth/API/data/GDPR/secrets), `.claude/skills/verify/SKILL.md` (before QA). Read lazily per task, never all at once; state not diary, <= 4 KB / 80 lines, history in `*_history.md`, no copy-paste into `MEMORY.md`/`HANDOFF.md`.
+
 ## Logging
 
 - Significant action in a repository → `{repo}/CHANGELOG.md`, entry

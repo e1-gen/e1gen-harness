@@ -92,3 +92,4 @@ Read `feedback_logging_hierarchy.md` for the full decision tree.
 - `MEMORY.md` — index of all memory leaves.
 - `feedback_logging_hierarchy.md` — which log gets which event.
 - `ref_example_setup.md` — repository and machine conventions.
+- Per-repository canon (lazy, one file per task): `docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/SECURITY.md`, `.claude/skills/verify/SKILL.md` — state not diary, <= 4 KB / 80 lines each, stale details -> `*_history.md`, templates in `templates/`.

@@ -36,7 +36,7 @@
 | 1 | `~/CLAUDE.md` (`~/AGENTS.md` symlink) | Always loaded; hard size budget |
 | 2 | `{repo}/AGENTS.md` | Repo-local operational rules & safety boundaries |
 | 3 | `memory/MEMORY.md` | Single-line router index |
-| 4 | `memory/{project,feedback,ref}_*.md` | Loaded on demand; state replaced cleanly |
+| 4 | `memory/{project,feedback,ref}_*.md` + `docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/SECURITY.md`, `.claude/skills/verify/SKILL.md` | Domain cards and canonical project docs (state, not diary; <= 4096 B / <= 80 lines; lazy one-at-a-time reads; stale -> `*_history.md`) |
 | 5 | Semantic recall (`memrag`) | Hybrid vector/FTS fallback across memory & logs |
 | 6 | `memory/masters/heavy-<PREFIX>.md` | Bounded ≤3.5 KB snapshot; full history auto-archived |
 | 7 | `{repo}/HANDOFF.md` | Bounded ≤3.5 KB executor handoff (`HANDOFF_history.md`) |
@@ -56,3 +56,4 @@
 2. **Author never self-approves:** Only an independent reviewer agent marks a task `done` after `VERDICT: PASS`.
 3. **Zero leaked secrets:** Credentials live outside repositories and are verified by automated zero-dependency secret scanners.
 4. **No zombie resources:** Background daemons require registry entries; GPU sessions run inside locked `try/finally` leases.
+5. **Bounded canon, not diaries:** `PRODUCT.md`, `DESIGN.md`, `SECURITY.md` and the `verify` skill stay within 4 KB / 80 lines, read lazily per task, with stale details archived to `*_history.md`; templates live in `templates/`.

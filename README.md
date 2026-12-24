@@ -54,7 +54,7 @@ Prevents context loss across long-horizon runs, soft compactions, and full threa
 1. **Always-Loaded Master Map (`CLAUDE.md` / `AGENTS.md`)** — hard size-budgeted topology of products, hosts, and global invariants.
 2. **Repo-Local Rules (`{repo}/AGENTS.md`)** — per-project contracts, commands, and safety boundaries.
 3. **Canonical Router (`MEMORY.md`)** — single-line index pointing to leaf cards.
-4. **Domain Leaf Cards (`project_*.md`, `feedback_*.md`, `ref_*.md`)** — loaded on demand, never bloating the prompt.
+4. **Domain Leaf Cards (`project_*.md`, `feedback_*.md`, `ref_*.md`) + Canonical Project Docs** — loaded on demand, never bloating the prompt. Per-repository canon (`docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/SECURITY.md`) and `.claude/skills/verify/SKILL.md` live here as **state, not a diary**: hard-capped at **<= 4096 bytes / <= 80 lines**, stale details archived to `docs/*_history.md` (never read by default), read lazily one at a time, and never copy-pasted into `MEMORY.md`/`HANDOFF.md` (one-line link only).
 5. **Semantic Recall (`memrag`)** — hybrid vector + full-text search across memory cards and project logs when no direct route exists.
 6. **Per-Master Bounded State (`masters/heavy-<PROJECT>.md` ≤ 3.5 KB)** — live operational snapshot auto-archived into `masters/history/*_history.md` on rotation.
 7. **Per-Task Executor Snapshot (`{repo}/HANDOFF.md` ≤ 3.5 KB)** — structured goal, decisions, blockers, and verification receipts (`HANDOFF_history.md`).
@@ -78,8 +78,15 @@ Replaces brittle 200k hard ceilings with declarative per-model profiles (`Contex
 - **Independent Reviewer (`1M` window):** Dedicated verification and code-audit model (`mimo-v2.6-flash`).
 - **Scout (`1M` window):** Fast log reconnaissance, targeted extraction, and line-verified citations (`±5` lines, saving ~95% of context).
 
-### 5. Deterministic Quality & Security Gates
+### 5. Front-Loaded Intake, Budget Caps & Anti-False-Pause Guards
+- **Front-Loaded Intake:** if a task is vague or has no budget, ask one short packet **before starting** (Goal + Definition of Done + budget cap `approved_budget_usd` + constraints), record it in the task description, then execute to completion without intermediate "should I?" pauses.
+- **`approved_budget_usd`:** canonical marker in the task description (for example `approved_budget_usd: 0` or `approved_budget_usd: 1.00`). Inside this cap, agents do not re-ask permission to start, run `$0` checks or fix their own mistakes.
+- **Stop triggers only:** money or paid runs beyond the cap, deletion, external contact, irreversible production steps, changing owner-assigned models/presets, or a new top-level goal.
+- **Anti-false-pause:** a `$0` fix, test or retry inside an already approved goal is never a reason to stop; a false pause is automatically reversed by the pusher loop (up to 2 attempts, with a log entry) and the agent continues.
+
+### 6. Deterministic Quality & Security Gates
 - **UB-Mode Discipline:** *First Make it Work* (TDD, 100% green tests) → *Then Make it Right* (cyclomatic complexity ≤ 10, zero duplication) → *Follow Practice* (zero secret leaks, clean diffs).
+- **Verify Skill:** `.claude/skills/verify/SKILL.md` (template in `templates/verify/SKILL.md`) runs the fast end-to-end pre-review check — targeted tests, quality gate, launch/UI/diff/secrets — without the heavy full suite.
 - **Zero-Dependency Secret Guard:** Catches API keys, JWTs, private keys, and cloud tokens before commits or public exports.
 - **Operational Safety Guards:** Declarative daemon/cron registry and lock-gated GPU session leases with guaranteed `finally` teardown.
 
@@ -147,7 +154,8 @@ e1gen-harness/
 ├── config/                     # Agent configurations & reusable skills
 ├── docs/                       # Architecture, context budget, hooks & QA docs
 ├── memory-template/            # Production template for the 8-layer memory tree
-├── scripts/                    # Config merge & rendering helpers
+├── templates/                  # Canonical PRODUCT/DESIGN/SECURITY + verify skill (<=4 KB, <=80 lines)
+├── scripts/                    # Config merge & rendering helpers + doc_budget.py
 ├── tests/                      # Automated unit test suite
 ├── install.sh                  # Idempotent installer
 └── pyproject.toml              # Build configuration
@@ -159,6 +167,8 @@ e1gen-harness/
 
 ```bash
 python3 -m unittest discover -s tests -v
+python3 scripts/doc_budget.py   # <= 4096 bytes / <= 80 lines for canonical templates
+agent-harness guard .           # zero-leak secret scan
 ```
 
 ---
