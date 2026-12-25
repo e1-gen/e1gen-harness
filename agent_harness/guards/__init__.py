@@ -5,6 +5,7 @@ from agent_harness.guards.context_guard import BudgetStatus, ContextGuard
 from agent_harness.guards.secret_guard import (
     SecretFinding,
     find_secrets,
+    load_terms_file,
     redact,
     scan_directory,
     scan_file,
@@ -13,6 +14,7 @@ from agent_harness.guards.secret_guard import (
 __all__ = [
     "SecretFinding",
     "find_secrets",
+    "load_terms_file",
     "redact",
     "scan_file",
     "scan_directory",
