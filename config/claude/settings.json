@@ -1,6 +1,6 @@
 {
   "env": {
-    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200k"
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "1m"
   },
   "hooks": {
     "UserPromptSubmit": [

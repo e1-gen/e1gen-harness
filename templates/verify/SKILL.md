@@ -14,6 +14,7 @@ Do not run the full heavy test suite on a constrained host — run targeted test
 ## 1. Tests (targeted)
 ```bash
 python3 -m pytest tests/test_<affected>.py -q
+# or: python3 -m unittest tests.test_<affected> -v
 ```
 New code is covered; fix failures before review, no `skip`/`xfail` placeholders.
 
@@ -21,8 +22,10 @@ New code is covered; fix failures before review, no `skip`/`xfail` placeholders.
 ```bash
 agent-harness quality --root .
 ```
-Expected: pass; cyclomatic complexity <= 10, zero new duplication; mutation testing on changed
-files kills survivors (`0 survived`), otherwise add tests.
+Expected: pass; AST function length <= 100 lines, cyclomatic complexity <= 10, zero secrets.
+The built-in gate runs `python3 -m unittest discover -s tests` (or a custom test command) and
+does not check duplication or mutation; those are separate optional gates. When enabled,
+mutation testing on changed files must kill survivors (`0 survived`), otherwise add tests.
 
 ## 3. Launch / UI (if touched)
 - App/CLI starts cleanly with no errors or warnings in the log.

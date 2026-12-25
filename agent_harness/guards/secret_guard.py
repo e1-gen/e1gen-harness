@@ -19,6 +19,8 @@ from typing import Iterable, NamedTuple
 
 PLACEHOLDER = "[REDACTED:{kind}:{digest}]"
 MIN_TERM_LEN = 4
+DEFAULT_MAX_BYTES = 4 * 1024 * 1024
+BINARY_PROBE_BYTES = 8192
 
 
 class SecretFinding(NamedTuple):
@@ -368,10 +370,22 @@ def _term_hits(text: str, terms: tuple[str, ...],
     return hits
 
 
+def _rule_may_match(rule: _Rule, text: str, lowered: str | None) -> bool:
+    if not rule.needles:
+        return True
+    if rule.pattern.flags & re.IGNORECASE:
+        haystack = text.lower() if lowered is None else lowered
+        return any(needle.lower() in haystack for needle in rule.needles)
+    return any(needle in text for needle in rule.needles)
+
+
 def _generic_hits(text: str) -> list[_Candidate]:
     hits: list[_Candidate] = []
+    lowered: str | None = None
     for rule in RULES:
-        if rule.needles and not any(needle in text for needle in rule.needles):
+        if rule.needles and rule.pattern.flags & re.IGNORECASE and lowered is None:
+            lowered = text.lower()
+        if not _rule_may_match(rule, text, lowered):
             continue
         for match in rule.pattern.finditer(text):
             value = match.group(rule.group)
@@ -442,17 +456,39 @@ def redact(
     return "".join(parts)
 
 
+def _read_text_limited(
+    path: str | os.PathLike,
+    max_bytes: int | None,
+) -> str | None:
+    """Read a text file up to max_bytes; return None for binary or oversized files."""
+    try:
+        if max_bytes is not None and os.path.getsize(path) > max_bytes:
+            return None
+        with open(path, "rb") as handle:
+            data = handle.read(BINARY_PROBE_BYTES)
+            if b"\x00" in data:
+                return None
+            if max_bytes is None:
+                data += handle.read()
+            else:
+                remaining = max_bytes - len(data)
+                if remaining > 0:
+                    data += handle.read(remaining)
+    except OSError:
+        return None
+    return data.decode("utf-8", errors="ignore")
+
+
 def scan_file(
     path: str | os.PathLike,
     terms: Iterable[str] | None = None,
     terms_file: str | os.PathLike | None = None,
     allowed_email_domains: Iterable[str] | None = None,
+    max_bytes: int | None = DEFAULT_MAX_BYTES,
 ) -> list[SecretFinding]:
-    """Scan a single file for secrets and PII."""
-    try:
-        with open(path, "r", encoding="utf-8", errors="ignore") as handle:
-            content = handle.read()
-    except OSError:
+    """Scan a single text file; binary and oversized files are skipped."""
+    content = _read_text_limited(path, max_bytes)
+    if content is None:
         return []
     return find_secrets(content, terms=terms, terms_file=terms_file,
                         allowed_email_domains=allowed_email_domains)
@@ -478,12 +514,13 @@ def scan_directory(
     terms: Iterable[str] | None = None,
     terms_file: str | os.PathLike | None = None,
     allowed_email_domains: Iterable[str] | None = None,
+    max_bytes: int | None = DEFAULT_MAX_BYTES,
 ) -> dict[str, list[SecretFinding]]:
     """Scan a directory tree, returning file_path -> findings."""
     results: dict[str, list[SecretFinding]] = {}
     resolved_terms = _resolve_terms(terms, terms_file)
     for full_path in _collect_files_to_scan(root_path, exclude_dirs):
-        findings = scan_file(full_path, terms=resolved_terms,
+        findings = scan_file(full_path, terms=resolved_terms, max_bytes=max_bytes,
                              allowed_email_domains=allowed_email_domains)
         if findings:
             results[full_path] = findings

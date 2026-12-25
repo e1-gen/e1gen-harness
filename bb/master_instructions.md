@@ -9,8 +9,10 @@ Project context (read on demand, not upfront):
   current state, blockers, repositories and their logs;
 - the repository's `CHANGELOG.md` and `CLAUDE.md`/`AGENTS.md`; shared rules in `~/CLAUDE.md`;
 - your notes between context windows: `memory/masters/<projectId>.md` (project id from `bb status`).
-  The context window is 200k and autocompaction happens near 167k; the context-guard hook asks you
-  to save state around 120k. Do it immediately; after compaction, re-read it.
+  The default context window is 1M (1m_frontier profile: checkpoint at 250k, rotate at 800k;
+  a legacy 200k_compact profile uses 120k/185k for compact CLIs), and the context-guard hook
+  asks you to save state at the active checkpoint threshold. Do it immediately; after compaction,
+  re-read it.
 - per-repository canon, lazily one file per task: UI -> `docs/DESIGN.md`; product feature, copy or
   monetization -> `docs/PRODUCT.md`; auth/API/data/GDPR/secrets -> `docs/SECURITY.md`; before QA ->
   `.claude/skills/verify/SKILL.md`. Never read all four at once; `MEMORY.md`/`HANDOFF.md` hold only

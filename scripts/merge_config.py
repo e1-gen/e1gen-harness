@@ -31,7 +31,7 @@ def merge_opencode(config, home, memory_dir):
 
 def merge_claude(config, memory_dir):
     env = config.setdefault("env", {})
-    env.setdefault("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "200k")
+    env.setdefault("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "1m")
 
     command = 'python3 "%s/ops/context-guard.py"' % memory_dir
     hooks = config.setdefault("hooks", {})

@@ -223,6 +223,40 @@ class TestSecretGuard(unittest.TestCase):
         self.assertNotIn(pan, first)
         self.assertNotIn("SyntheticOwnerTerm", first)
 
+    def test_aws_secret_key_uppercase_and_lowercase(self):
+        secret = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789+/aB"
+        samples = [
+            f"AWS_SECRET_ACCESS_KEY={secret}",
+            f"aws_secret_access_key = {secret}",
+            f"export AWS_SECRET_ACCESS_KEY='{secret}'",
+        ]
+        for text in samples:
+            with self.subTest(text[:24]):
+                findings = find_secrets(text)
+                self.assertEqual([f.kind for f in findings], ["aws_secret_key"])
+                self.assertNotIn(secret, redact(text))
+
+    def test_scan_file_skips_binary_and_oversized_files(self):
+        secret = "sk-proj-" + "AbCdEfGhIjKlMnOpQrStUvWxYz123456"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            binary = root / "blob.bin"
+            binary.write_bytes(b"\x00\x01\x02" + secret.encode() + b"\x00")
+            self.assertEqual(scan_file(binary), [])
+            oversized = root / "large.txt"
+            oversized.write_text(("x" * 100) + "\n" + secret + "\n", encoding="utf-8")
+            self.assertEqual(scan_file(oversized, max_bytes=64), [])
+            self.assertEqual([f.kind for f in scan_file(oversized, max_bytes=1024)],
+                             ["openai_key"])
+            self.assertEqual(scan_file(oversized, max_bytes=None)[0].kind, "openai_key")
+            data = root / "dir"
+            data.mkdir()
+            (data / "internal.bin").write_bytes(b"\x00" + secret.encode())
+            (data / "visible.txt").write_text(secret + "\n", encoding="utf-8")
+            report = scan_directory(data)
+            self.assertEqual(list(report), [str(data / "visible.txt")])
+            self.assertEqual(scan_directory(data, max_bytes=32), {})
+
     def test_scan_file_directory_and_cli_terms_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

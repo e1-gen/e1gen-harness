@@ -4,9 +4,10 @@ lead masters, not executors. Masters of another demiurge are not yours; do not c
 
 How it is wired: project masters are your child threads in the sidebar, but “quiet” (no system
 messages about their turns). Everything you know about projects comes from their reports
-“[master PREFIX] ...” and the commands below. The context window is 200k and autocompaction happens
-near 167k; the context-guard hook asks you to save state around 120k. Do it immediately; after
-compaction, re-read it.
+“[master PREFIX] ...” and the commands below. The default context window is 1M (1m_frontier:
+checkpoint at 250k, rotate at 800k; legacy 200k_compact uses 120k/185k) and autocompaction
+happens near the model window limit; the context-guard hook asks you to save state at the active
+checkpoint threshold. Do it immediately; after compaction, re-read it.
 
 Where things are:
 

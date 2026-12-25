@@ -15,13 +15,19 @@ class ModelCostRate:
     output_cost_per_million: float
 
 
-# Reference public pricing per 1M tokens (USD)
+# Reference public pricing per 1M tokens (USD).
+# Harness catalog models follow ModelSpec.cost_multiplier with a $2.50/$10.00 base.
 DEFAULT_RATES: dict[str, ModelCostRate] = {
     "claude-3-5-sonnet": ModelCostRate(input_cost_per_million=3.0, output_cost_per_million=15.0),
     "claude-3-5-haiku": ModelCostRate(input_cost_per_million=0.8, output_cost_per_million=4.0),
     "gpt-4o": ModelCostRate(input_cost_per_million=2.5, output_cost_per_million=10.0),
     "gpt-4o-mini": ModelCostRate(input_cost_per_million=0.15, output_cost_per_million=0.6),
     "deepseek-chat": ModelCostRate(input_cost_per_million=0.14, output_cost_per_million=0.28),
+    "gemini-4-hydrogen": ModelCostRate(input_cost_per_million=2.5, output_cost_per_million=10.0),
+    "gemini-4-neon": ModelCostRate(input_cost_per_million=2.75, output_cost_per_million=11.0),
+    "deepseek-v4.1-flash": ModelCostRate(input_cost_per_million=0.20, output_cost_per_million=0.80),
+    "muse-ember-1.1": ModelCostRate(input_cost_per_million=0.375, output_cost_per_million=1.50),
+    "mimo-v2.6-flash": ModelCostRate(input_cost_per_million=0.125, output_cost_per_million=0.50),
     "scout-flash": ModelCostRate(input_cost_per_million=0.075, output_cost_per_million=0.30),
 }
 
@@ -48,7 +54,12 @@ class BudgetGuard:
         output_tokens: int,
         model_name: str = "claude-3-5-sonnet",
     ) -> TaskSpend:
-        rate = DEFAULT_RATES.get(model_name, DEFAULT_RATES["claude-3-5-sonnet"])
+        rate = DEFAULT_RATES.get(model_name)
+        if rate is None:
+            raise ValueError(
+                f"Unknown model '{model_name}': no pricing in DEFAULT_RATES; "
+                "add an explicit rate instead of silent fallback"
+            )
         cost = (
             (input_tokens / 1_000_000.0) * rate.input_cost_per_million
             + (output_tokens / 1_000_000.0) * rate.output_cost_per_million

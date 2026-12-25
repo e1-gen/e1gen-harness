@@ -44,15 +44,30 @@ def _check_near_hint(lines: list[str], quote_norm: str, line_hint: int, window: 
 
 
 def _scan_file_lines(lines: list[str], quote_norm: str) -> tuple[bool, int, int]:
-    total = len(lines)
-    file_text = " ".join(" ".join(lines).split())
-    if quote_norm not in file_text:
+    parts = []
+    for line in lines:
+        words = line.split()
+        if words:
+            parts.append(" ".join(words))
+    normalized = " ".join(parts)
+    idx = normalized.find(quote_norm)
+    if idx < 0:
         return False, 0, 0
-    first_tokens = quote_norm.split()[:3]
-    for i, line in enumerate(lines, start=1):
-        if any(part in line for part in first_tokens):
-            return True, i, min(total, i + 5)
-    return True, 1, total
+    end_idx = idx + len(quote_norm) - 1
+    offset = 0
+    start_line = 0
+    for line_no, line in enumerate(lines, start=1):
+        for word in line.split():
+            if offset > 0:
+                offset += 1
+            word_start = offset
+            word_end = word_start + len(word)
+            if start_line == 0 and word_start <= idx < word_end:
+                start_line = line_no
+            if word_start <= end_idx < word_end:
+                return True, start_line or line_no, line_no
+            offset = word_end
+    return True, start_line or 1, len(lines)
 
 
 def verify_citation(

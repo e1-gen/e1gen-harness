@@ -126,6 +126,23 @@ class DbAndGateTest(unittest.TestCase):
         self.assertFalse(hi.acceptance_gate(before, before, "PASS")["accept"])
         self.assertFalse(hi.acceptance_gate(before, {**better, "tokens": 1000},
                                             "PASS")["accept"])
+        valid_verdicts = (
+            "VERDICT: PASS (0 failed tests)",
+            "MiMo VERDICT: PASS\nfailed tests: 0",
+            "PASS",
+        )
+        for verdict in valid_verdicts:
+            with self.subTest(verdict=verdict):
+                self.assertTrue(hi.acceptance_gate(before, better, verdict)["accept"])
+        invalid_verdicts = (
+            "VERDICT: FAIL",
+            "VERDICT: FAIL (0 failed tests)",
+            "0 failed tests, looks fine",
+            "",
+        )
+        for verdict in invalid_verdicts:
+            with self.subTest(verdict=verdict):
+                self.assertFalse(hi.acceptance_gate(before, better, verdict)["accept"])
 
     def test_evaluate_ablation_accept_and_reject(self):
         docs = {"A": "short", "B": "longer text"}
@@ -160,15 +177,26 @@ class AuditCliTest(unittest.TestCase):
             self.assertEqual(pair["before"]["peak_ctx"], 500)
             self.assertEqual(pair["after"]["cache_drops"], 1)
             path.write_text(json.dumps({"by_mode": {"B": {"passed": 1}}}))
-            pair2 = hi.read_eval_result(path)
-            self.assertEqual(pair2["before"], pair2["after"])
+            self.assertEqual(hi.read_eval_result(path), {})
             path.write_text(json.dumps({"by_mode": [1]}))
             self.assertEqual(hi.read_eval_result(path), {})
             path.write_text(json.dumps({"by_mode": {}}))
             self.assertEqual(hi.read_eval_result(path), {})
             path.write_text(json.dumps({"by_mode": {"A": {"passed": 1}}}))
-            only = hi.read_eval_result(path)
-            self.assertEqual(only["before"], only["after"])
+            self.assertEqual(hi.read_eval_result(path), {})
+            path.write_text(json.dumps({"by_mode": {
+                "A": {"passed": 2, "peak_ctx_max": 500},
+                "C": {"passed": 3, "peak_ctx_max": 400}}}))
+            pair3 = hi.read_eval_result(path)
+            self.assertEqual(pair3["before"]["peak_ctx"], 500)
+            self.assertEqual(pair3["after"]["peak_ctx"], 400)
+            self.assertEqual(pair3["before"]["cycles"], 0)
+            self.assertEqual(pair3["after"]["cycles"], 0)
+            self.assertEqual(hi._eval_pair({})[:2], (None, None))
+            self.assertEqual(hi._eval_pair({"B": {}})[:2], (None, None))
+            self.assertEqual(hi._eval_pair({"A": {}})[:2], (None, None))
+            self.assertEqual(hi._eval_pair({"A": {}, "B": {}})[:2], ("A", "B"))
+            self.assertEqual(hi._eval_pair({"A": {}, "C": {}})[:2], ("A", "C"))
 
     def test_dry_run_writes_nothing_and_apply_writes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -405,7 +433,7 @@ class MutationKillTest(unittest.TestCase):
                                "--audit", str(root / "a2.md"), "--eval-result",
                                str(eval_result), "--docs-dir", str(ROOT)])
             self.assertEqual(rc2, 0)
-            self.assertIn("eval before: passed=1 tokens=0 drops=0 peak=0", out2.getvalue())
+            self.assertNotIn("eval before", out2.getvalue())
         self.assertEqual(hi.build_parser().description, hi.__doc__.splitlines()[0])
 
 

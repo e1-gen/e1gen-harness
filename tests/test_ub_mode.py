@@ -48,6 +48,48 @@ class TestUBMode(unittest.TestCase):
             from agent_harness.quality.ub_mode import _check_single_file_complexity
             self.assertEqual(_check_single_file_complexity(Path(tmp) / "missing.py", 50), [])
 
+    def test_ast_cyclomatic_complexity_detects_branching(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "branches.py"
+            body = ["def branching(x):", "    total = 0"]
+            for i in range(10):
+                body.append(f"    if x == {i}:")
+                body.append("        total += 1")
+            body.append("    return total")
+            p.write_text("\n".join(body) + "\n", encoding="utf-8")
+            issues = _check_single_file_complexity(p, max_lines_per_func=100, max_cc=5)
+            self.assertTrue(any("has CC 11" in issue for issue in issues), issues)
+            self.assertFalse(any("lines (exceeds" in issue for issue in issues))
+
+            ok, issues2 = UBModeQualityGate(tmp).check_file_complexity(
+                max_lines_per_func=100, max_cc=5)
+            self.assertFalse(ok)
+            self.assertTrue(any("has CC 11" in issue for issue in issues2))
+
+    def test_ast_counts_other_complexity_forms(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "mixed.py"
+            code = (
+                "async def mixed(items):\n"
+                "    out = []\n"
+                "    for item in items:\n"
+                "        if item and item > 0 or len(item) > 1:\n"
+                "            out.append(item)\n"
+                "    values = [x for x in items if x]\n"
+                "    return out if out else values\n"
+            )
+            p.write_text(code, encoding="utf-8")
+            issues = _check_single_file_complexity(p, max_lines_per_func=100, max_cc=5)
+            self.assertTrue(any("has CC 8" in issue for issue in issues), issues)
+            self.assertEqual(_check_single_file_complexity(p, 100, max_cc=8), [])
+
+    def test_syntax_error_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "broken.py"
+            p.write_text("def broken(:\n", encoding="utf-8")
+            issues = _check_single_file_complexity(p, 100)
+            self.assertTrue(any("syntax error" in issue for issue in issues))
+
     def test_evaluate_clean_repo(self):
         with tempfile.TemporaryDirectory() as tmp:
             gate = UBModeQualityGate(tmp)

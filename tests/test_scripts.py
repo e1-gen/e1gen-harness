@@ -18,7 +18,7 @@ class TestScripts(unittest.TestCase):
     def test_merge_claude_settings(self):
         config = {}
         merged = merge_claude(config, "/home/user/memory")
-        self.assertEqual(merged["env"]["CLAUDE_CODE_AUTO_COMPACT_WINDOW"], "200k")
+        self.assertEqual(merged["env"]["CLAUDE_CODE_AUTO_COMPACT_WINDOW"], "1m")
         hooks = merged["hooks"]["UserPromptSubmit"]
         self.assertEqual(len(hooks), 1)
         self.assertIn("context-guard.py", hooks[0]["hooks"][0]["command"])

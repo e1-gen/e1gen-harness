@@ -231,9 +231,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_bud = sub.add_parser("budget", help="Check token context budget")
     p_bud.add_argument("tokens", type=int, help="Current token count")
     p_bud.add_argument("--profile", choices=sorted(WINDOW_PROFILES), help="Named window profile (1m_frontier, 1m_workhorse, 200k_compact)")
-    p_bud.add_argument("--save-threshold", type=int, default=ContextGuard.DEFAULT_SAVE)
-    p_bud.add_argument("--hard-threshold", type=int, default=ContextGuard.DEFAULT_HARD)
-    p_bud.add_argument("--window-limit", type=int, default=ContextGuard.DEFAULT_WINDOW)
+    p_bud.add_argument("--save-threshold", type=int, default=None,
+                       help="Checkpoint threshold (default: CONTEXT_SAVE or 250000)")
+    p_bud.add_argument("--hard-threshold", type=int, default=None,
+                       help="Rotation threshold (default: CONTEXT_HARD or 800000)")
+    p_bud.add_argument("--window-limit", type=int, default=None,
+                       help="Context window limit (default: CONTEXT_WINDOW or 1000000)")
 
     p_scout = sub.add_parser("scout", help="Perform targeted search or citation check")
     p_scout.add_argument("file", help="File to search")

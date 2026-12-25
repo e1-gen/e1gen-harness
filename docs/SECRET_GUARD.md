@@ -48,10 +48,13 @@ CLI integration:
 agent-harness guard . --terms-file /path/to/terms.txt
 ```
 
-`scan_file(path, ...)` returns findings for one file; `scan_directory(root, ...)` returns a
-mapping of file path to findings while skipping `.git`, virtualenvs, caches, and build
-directories. All functions accept `terms`, `terms_file`, and `allowed_email_domains`.
-`redact()` is idempotent: already-redacted placeholders are not matched again.
+`scan_file(path, ..., max_bytes=4*1024*1024)` returns findings for one text file and skips files
+larger than `max_bytes` as well as binary files containing a NUL byte in the first 8 KB (it never
+reads a whole oversized file into memory). `scan_directory(root, ...)` returns a mapping of file
+path to findings while skipping `.git`, virtualenvs, caches, and build directories. All functions
+accept `terms`, `terms_file`, and `allowed_email_domains`; both scan functions also accept
+`max_bytes` (pass `None` to disable the size limit). `redact()` is idempotent: already-redacted
+placeholders are not matched again.
 
 ## Limits
 

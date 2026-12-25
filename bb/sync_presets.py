@@ -136,13 +136,18 @@ def _is_preset_same(old, provider, model, level, permission, instructions):
     return current == (provider, model, level, permission, instructions)
 
 
-def _handle_existing_preset(name, managed, args, skipped):
+def _handle_existing_preset(name, managed, args, skipped) -> bool:
+    """Return True when an existing preset may be recreated after deletion."""
     if name not in managed and not args.adopt:
         skipped.append("%s: hand-made preset, skipping" % name)
-        return 0, 0
-    if not args.dry_run:
-        bb("tasks", "preset", "delete", name)
-    return 0, 1
+        return False
+    if args.dry_run:
+        return True
+    res = bb("tasks", "preset", "delete", name)
+    if isinstance(res, dict) and res.get("ok") is False:
+        skipped.append("%s: delete failed" % name)
+        return False
+    return True
 
 
 def _create_preset(name, provider, model, level, permission, instructions, args, skipped):
@@ -165,9 +170,10 @@ def _sync_single(name, provider, model, level, permission, instructions, have, m
     old = have.get(name)
     if _is_preset_same(old, provider, model, level, permission, instructions):
         return 0, 0
-    if old:
-        return _handle_existing_preset(name, managed, args, skipped)
-    return _create_preset(name, provider, model, level, permission, instructions, args, skipped)
+    if old and not _handle_existing_preset(name, managed, args, skipped):
+        return 0, 0
+    made, _ = _create_preset(name, provider, model, level, permission, instructions, args, skipped)
+    return (0, made) if old else (made, 0)
 
 
 def _parse_args(argv=None):

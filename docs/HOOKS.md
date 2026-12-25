@@ -8,19 +8,21 @@ The harness installs one Claude Code hook by default and documents an optional s
 transcript path; the hook counts the tokens used by the last request and keeps a tiny per-session
 state file.
 
-- **Save threshold (default 120k):** asks the agent to write working state to
-  `memory/masters/<project>.md` (for a bb master thread) or `HANDOFF.md` (for any other thread),
-  then continue in the same thread.
-- **Hard threshold (default 185k):** asks the agent to save state and continue in a new thread,
-  because autocompaction did not happen and the window is about to overflow.
+- **Save threshold (default 250k on the 1M frontier profile):** asks the agent to write working
+  state to `memory/masters/<project>.md` (for a bb master thread) or `HANDOFF.md` (for any other
+  thread), then continue in the same thread.
+- **Hard threshold (default 800k, window 1M):** asks the agent to save state and continue in a
+  new thread, because autocompaction did not happen and the window is about to overflow.
+  Legacy 200k compact CLIs can set `CONTEXT_SAVE=120000`, `CONTEXT_HARD=185000`,
+  `CONTEXT_WINDOW=200000` explicitly.
 - **After a compaction:** asks the agent to re-read the saved notes before acting.
 
 The hook never blocks a turn and swallows its own errors. Tune it with environment variables:
 
 ```bash
-export CONTEXT_SAVE=120000
-export CONTEXT_HARD=185000
-export CONTEXT_WINDOW=200000
+export CONTEXT_SAVE=250000
+export CONTEXT_HARD=800000
+export CONTEXT_WINDOW=1000000
 export CLAUDE_MEMORY_DIR="$HOME/.claude/projects/-home-<user>/memory"
 ```
 

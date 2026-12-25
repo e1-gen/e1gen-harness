@@ -65,14 +65,23 @@ class ContextGuard:
 
     def __init__(
         self,
-        save_threshold: int = DEFAULT_SAVE,
-        hard_threshold: int = DEFAULT_HARD,
-        window_limit: int = DEFAULT_WINDOW,
+        save_threshold: int | None = None,
+        hard_threshold: int | None = None,
+        window_limit: int | None = None,
         state_dir: str | None = None,
     ):
-        self.save_threshold = int(os.environ.get("CONTEXT_SAVE", save_threshold))
-        self.hard_threshold = int(os.environ.get("CONTEXT_HARD", hard_threshold))
-        self.window_limit = int(os.environ.get("CONTEXT_WINDOW", window_limit))
+        self.save_threshold = int(
+            save_threshold if save_threshold is not None
+            else os.environ.get("CONTEXT_SAVE", self.DEFAULT_SAVE)
+        )
+        self.hard_threshold = int(
+            hard_threshold if hard_threshold is not None
+            else os.environ.get("CONTEXT_HARD", self.DEFAULT_HARD)
+        )
+        self.window_limit = int(
+            window_limit if window_limit is not None
+            else os.environ.get("CONTEXT_WINDOW", self.DEFAULT_WINDOW)
+        )
 
         if state_dir:
             self.state_dir = Path(state_dir)

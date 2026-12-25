@@ -121,6 +121,42 @@ class TestBBPresetsAndOps(unittest.TestCase):
             self.assertEqual((m, c), (1, 0))
             self.assertTrue(any("create failed" in s for s in skipped))
 
+    def test_sync_presets_recreates_changed_managed_in_live_run(self):
+        args = argparse.Namespace(dry_run=False, adopt=False)
+        have = {"P1": {"providerId": "p", "modelId": "m", "reasoningLevel": "low",
+                       "permissionMode": "read", "instructions": "old"}}
+        calls = []
+
+        def fake_bb(*call_args):
+            calls.append(call_args)
+            return {"ok": True}
+
+        skipped = []
+        with patch.object(sync_presets, "bb", side_effect=fake_bb):
+            m, c = sync_presets._sync_single(
+                "P1", "p", "m", "high", "read", "new", have, {"P1"}, args, skipped)
+        self.assertEqual((m, c), (0, 1))
+        self.assertEqual([call[:3] for call in calls],
+                         [("tasks", "preset", "delete"), ("tasks", "preset", "create")])
+        self.assertIn("high", calls[1])
+        self.assertIn("new", calls[1])
+        self.assertEqual(skipped, [])
+
+        calls.clear()
+        with patch.object(sync_presets, "bb", side_effect=fake_bb):
+            m2, c2 = sync_presets._sync_single(
+                "P1", "p", "m", "high", "read", "new", have, set(), args, skipped)
+        self.assertEqual((m2, c2), (0, 0))
+        self.assertEqual(calls, [])
+        self.assertTrue(any("hand-made" in s for s in skipped))
+
+        calls.clear()
+        with patch.object(sync_presets, "bb", return_value={"ok": False}):
+            m3, c3 = sync_presets._sync_single(
+                "P1", "p", "m", "high", "read", "new", have, {"P1"}, args, skipped)
+        self.assertEqual((m3, c3), (0, 0))
+        self.assertTrue(any("delete failed" in s for s in skipped))
+
     def test_sync_presets_run_sync_and_main(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg_file = Path(tmp) / "presets.json"
@@ -217,7 +253,7 @@ class TestBBPresetsAndOps(unittest.TestCase):
     def test_context_guard_run_guard_and_main(self):
         with tempfile.TemporaryDirectory() as tmp_state_dir:
             with tempfile.NamedTemporaryFile("w+", delete=False) as tf:
-                usage_line = json.dumps({"message": {"usage": {"input_tokens": 130000}}})
+                usage_line = json.dumps({"message": {"usage": {"input_tokens": 260000}}})
                 tf.write(usage_line + "\n")
                 tf.flush()
 

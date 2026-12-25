@@ -751,6 +751,10 @@ class BranchCoverageTest(unittest.TestCase):
         self.assertEqual(parser.description, he.__doc__.splitlines()[0])
         args = parser.parse_args(["--fake"])
         self.assertEqual(args.workers, 1)
+        if (ROOT / "pi-ext" / "tool-guard").is_dir():
+            self.assertIsNotNone(args.tool_guard)
+        else:
+            self.assertIsNone(args.tool_guard)
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             self.assertEqual(he.main(["--fake", "--modes", ","]), 2)
@@ -793,6 +797,23 @@ class BranchCoverageTest(unittest.TestCase):
                 he.evaluate({**base_opts, "workers": 0}, runner=he.FakeRunner())
             with self.assertRaises(ValueError):
                 he.evaluate({**base_opts, "workers": -1}, runner=he.FakeRunner())
+            with self.assertRaises(ValueError):
+                he.evaluate({**base_opts, "modes": ["B"],
+                             "tool_guard": str(root / "missing")})
+            fake_noguard = he.evaluate({**base_opts, "modes": ["B"], "tool_guard": ""},
+                                       runner=he.FakeRunner())
+            self.assertEqual(len(fake_noguard["rows"]), 1)
+            with tempfile.TemporaryDirectory() as tmp2:
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    rc = he.main(["--modes", "B", "--tasks", "pause",
+                                  "--docs-dir", str(ROOT),
+                                  "--tool-guard", str(Path(tmp2) / "missing"),
+                                  "--work-root", str(Path(tmp2) / "work"),
+                                  "--report", str(Path(tmp2) / "r.md"),
+                                  "--json", str(Path(tmp2) / "r.json")])
+                self.assertEqual(rc, 2)
+                self.assertIn("--tool-guard", err.getvalue())
             seen_bases = []
             real_run_one = he.run_one
             def spy(task, mode, docs, runner, work_root, keep=False):

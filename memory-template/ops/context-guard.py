@@ -6,9 +6,11 @@ import subprocess
 import sys
 import tempfile
 
-SAVE = int(os.environ.get("CONTEXT_SAVE", "120000"))
-HARD = int(os.environ.get("CONTEXT_HARD", "185000"))
-WINDOW = int(os.environ.get("CONTEXT_WINDOW", "200000"))
+# 1M frontier defaults; set CONTEXT_SAVE/CONTEXT_HARD/CONTEXT_WINDOW to 120000/185000/200000
+# only for legacy 200k compact CLIs.
+SAVE = int(os.environ.get("CONTEXT_SAVE", "250000"))
+HARD = int(os.environ.get("CONTEXT_HARD", "800000"))
+WINDOW = int(os.environ.get("CONTEXT_WINDOW", "1000000"))
 STATE_DIR = os.environ.get(
     "CONTEXT_GUARD_STATE",
     os.path.join(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir(), "agent-ctxguard"),

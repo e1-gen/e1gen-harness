@@ -30,6 +30,33 @@ class TestScout(unittest.TestCase):
         verified, start, end = verify_citation(self.test_file, quote)
         self.assertFalse(verified)
 
+    def test_verify_citation_exact_span_for_keyword_starts(self):
+        path = Path(self.tmp.name) / "code.py"
+        lines = [
+            "def outer():",
+            "    prefix = 'return'  # mentions return",
+            "    value = 1",
+            "    # filler one",
+            "    # filler two",
+            "    if value:",
+            "        return value + 1",
+            "def unrelated():",
+            "    return 0",
+        ]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        cases = [
+            ("def outer():", 1, 1),
+            ("value = 1 # filler one # filler two if value: return value + 1", 3, 7),
+            ("if value: return value + 1", 6, 7),
+            ("return value + 1", 7, 7),
+            ("def unrelated(): return 0", 8, 9),
+        ]
+        for quote, expected_start, expected_end in cases:
+            with self.subTest(quote=quote[:20]):
+                verified, start, end = verify_citation(path, quote)
+                self.assertTrue(verified)
+                self.assertEqual((start, end), (expected_start, expected_end))
+
     def test_extract_snippets(self):
         matches = extract_targeted_snippets(self.test_file, "CRITICAL ERROR", context_lines=2)
         self.assertEqual(len(matches), 1)

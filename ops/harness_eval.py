@@ -571,7 +571,8 @@ def rpc_prompt(cmd: list[str], cwd: Path, env: dict, prompt: str, timeout: int) 
 class PiRunner:
     """Real Pi RPC agent runner (model calls go through the configured provider)."""
 
-    def __init__(self, work_root: Path, tool_guard: Path, timeout: int, thinking: str = "off"):
+    def __init__(self, work_root: Path, tool_guard: Path | None, timeout: int,
+                 thinking: str = "off"):
         self.work_root = work_root
         self.tool_guard = tool_guard
         self.timeout = timeout
@@ -599,6 +600,8 @@ class PiRunner:
         if mode == "A":
             cmd.append("--no-extensions")
         else:
+            if self.tool_guard is None:
+                raise ValueError("tool-guard directory is required for modes B/C")
             cmd.extend(["--extension", str(self.tool_guard / "index.ts")])
         started = time.time()
         result = rpc_prompt(cmd, worktree, env, prompt, self.timeout)
@@ -821,9 +824,17 @@ def evaluate(options, runner=None) -> dict:
     tasks = [tasks_all[k] for k in options["tasks"]]
     docs = load_docs(Path(options["docs_dir"]))
     if runner is None:
-        runner = FakeRunner() if options.get("fake") else PiRunner(
-            Path(options["work_root"]), Path(options["tool_guard"]), int(options["timeout"]),
-            options.get("thinking", "off"))
+        if options.get("fake"):
+            runner = FakeRunner()
+        else:
+            guard = Path(options["tool_guard"]) if options.get("tool_guard") else None
+            needs_guard = any(mode != "A" for mode in options["modes"])
+            if needs_guard and (guard is None or not (guard / "index.ts").is_file()):
+                raise ValueError(
+                    "tool-guard extension is not configured; pass --tool-guard or use --fake"
+                )
+            runner = PiRunner(Path(options["work_root"]), guard, int(options["timeout"]),
+                              options.get("thinking", "off"))
     work_root = Path(options["work_root"])
     for task in tasks:
         base = tree_base(work_root, task["key"])
@@ -915,12 +926,21 @@ def render_report(result: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def default_tool_guard() -> str | None:
+    candidate = ROOT / "pi-ext" / "tool-guard"
+    return str(candidate) if candidate.is_dir() else None
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--modes", default="A,B,C")
     parser.add_argument("--tasks", default="ui,bugfix,security,secret,pause")
     parser.add_argument("--docs-dir", default=str(ROOT))
-    parser.add_argument("--tool-guard", default=str(ROOT / "pi-ext" / "tool-guard"))
+    parser.add_argument(
+        "--tool-guard", default=default_tool_guard(),
+        help="optional external Pi tool-guard extension dir with index.ts "
+             "(default: pi-ext/tool-guard if present)",
+    )
     parser.add_argument("--work-root", default=str(DEFAULT_WORK))
     parser.add_argument("--report", default=str(DEFAULT_REPORT))
     parser.add_argument("--json", default=str(DEFAULT_JSON))
@@ -946,6 +966,15 @@ def main(argv=None) -> int:
     if bad_modes or bad_tasks or not options["modes"] or not options["tasks"]:
         print(f"harness_eval: неверные режимы/задачи: {bad_modes}/{bad_tasks}", file=sys.stderr)
         return 2
+    if not options["fake"] and any(mode != "A" for mode in options["modes"]):
+        guard = Path(options["tool_guard"]) if options.get("tool_guard") else None
+        if guard is None or not (guard / "index.ts").is_file():
+            print(
+                "harness_eval: --tool-guard is an optional external extension directory; "
+                "it must contain index.ts for modes B/C (or pass --fake)",
+                file=sys.stderr,
+            )
+            return 2
     result = evaluate(options)
     report = render_report(result)
     report_path = Path(args.report)

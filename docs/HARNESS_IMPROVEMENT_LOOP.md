@@ -4,8 +4,10 @@ Local-only loop: **zero messages to chat/Telegram**; audit and regression cases 
 
 ## Inputs
 - `state/harness_trace.jsonl` — compact Pi `tool-guard` trace (15 fields, no bodies/secrets;
-  rotated above 20 MB by `ops/harness_clean.py`; spill logs under `/tmp/pi-tool-spill` expire
-  after 24 h).
+  rotation above 20 MB is an optional external job that is not shipped in this repository;
+  spill logs under `/tmp/pi-tool-spill` expire after 24 h). The Pi `tool-guard` extension is
+  also an optional external component, passed to `ops/harness_eval.py` via `--tool-guard`
+  when modes B/C run against a real agent (not needed with `--fake`).
 - `state/tokens/tokens.db` — token facts and cache drops (`hit < 50%` on turn >= 3).
 - `state/harness_eval_result.json` — output of `ops/harness_eval.py` (A/B/C, 6 stages).
 

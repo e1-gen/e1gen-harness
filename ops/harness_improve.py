@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 from collections import Counter, defaultdict
@@ -30,6 +31,9 @@ CASES_PATH = ROOT / "ops" / "harness_eval_cases.jsonl"
 AUDIT_PATH = ROOT / "state" / "harness_audit.md"
 EVAL_RESULT_PATH = ROOT / "state" / "harness_eval_result.json"
 METRIC_KEYS = ("tokens", "cache_drops", "peak_ctx", "cycles")
+_VERDICT_LINE = re.compile(
+    r"(?im)^\s*[*_`]*(?:mimo\s+)?verdict\s*[*_`]*\s*:\s*[*_`]*(pass|fail)\b"
+)
 
 
 def sha12(*parts) -> str:
@@ -225,10 +229,17 @@ def _metric_improved(before: dict, after: dict, key: str) -> bool:
     return key in after and float(after[key]) < float(before.get(key, 0))
 
 
+def _verdict_pass(raw: str) -> bool:
+    text = str(raw or "").strip()
+    if text.upper() in ("PASS", "FAIL"):
+        return text.upper() == "PASS"
+    matches = _VERDICT_LINE.findall(text)
+    return bool(matches) and matches[-1].lower() == "pass"
+
+
 def acceptance_gate(before: dict, after: dict, mimo_verdict: str) -> dict:
     reasons = []
-    verdict = str(mimo_verdict or "")
-    if "PASS" not in verdict.upper() or "FAIL" in verdict.upper():
+    if not _verdict_pass(mimo_verdict):
         reasons.append("нет MiMo VERDICT: PASS")
     if int(after.get("passed", 0)) < int(before.get("passed", 0)):
         reasons.append("качество eval упало")
@@ -240,12 +251,17 @@ def acceptance_gate(before: dict, after: dict, mimo_verdict: str) -> dict:
 
 
 def _eval_pair(by_mode: dict):
-    key = "A" if "A" in by_mode and "B" in by_mode else next(iter(by_mode))
-    other = "B" if key == "A" and "B" in by_mode else key
-    return key, other, by_mode.get(key, {}), by_mode.get(other, {})
+    if not isinstance(by_mode, dict) or "A" not in by_mode:
+        return None, None, {}, {}
+    other = "B" if "B" in by_mode else next((key for key in by_mode if key != "A"), None)
+    if other is None:
+        return None, None, {}, {}
+    return "A", other, by_mode.get("A", {}), by_mode.get(other, {})
 
 
 def _eval_defaults(row: dict) -> dict:
+    if not isinstance(row, dict):
+        row = {}
     out = dict(row)
     out["peak_ctx"] = out.get("peak_ctx_max", out.get("peak_ctx", 0))
     out["cycles"] = out.get("cycles", 0)
@@ -262,9 +278,9 @@ def read_eval_result(path: Path) -> dict:
     by_mode = data.get("by_mode") if isinstance(data, dict) else None
     if not isinstance(by_mode, dict) or not by_mode:
         return {}
-    key, other, before, after = _eval_pair(by_mode)
-    if key != "A":
-        return {"before": before, "after": after}
+    key, _other, before, after = _eval_pair(by_mode)
+    if key is None:
+        return {}
     return {"before": _eval_defaults(before), "after": _eval_defaults(after)}
 
 

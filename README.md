@@ -39,7 +39,7 @@
                       ┌────────────────────────────────────────────────┐
                       │   Deterministic Quality, QA & Security Gates   │
                       │  - Independent Reviewer Gate (Author != QA)    │
-                      │  - UB-Mode: TDD + CC <= 10 + 0 Duplication     │
+                      │  - UB-Mode: TDD + AST CC <= 10 + 0 Secrets     │
                       │  - Zero-Leak Secret Scanner (0 Dependencies)   │
                       │  - Daemon Registry & GPU Lease Teardown Guards │
                       └────────────────────────────────────────────────┘
@@ -70,7 +70,7 @@ Replaces brittle 200k hard ceilings with declarative per-model profiles (`Contex
 - **Demiurge (Cross-Project Architect):** Coordinates autonomous project masters, budgets, and cross-repo decisions.
 - **Project Masters:** Own each repository's backlog, write acceptance criteria, and dispatch isolated workers.
 - **Fresh Ephemeral Executors:** One clean session per task — never inheriting stale state from unrelated work.
-- **Independent Reviewer Gate (`Author != QA`):** Authors **never** mark their own work `done`. A separate reviewer model runs deterministic checks (`ub-mode`, complexity, duplication, E2E/contract verification) and only marks `done` after an evidence-backed `VERDICT: PASS`.
+- **Independent Reviewer Gate (`Author != QA`):** Authors **never** mark their own work `done`. A separate reviewer model runs deterministic checks (`ub-mode` AST bounds/secrets plus optional duplication/mutation gates, E2E/contract verification) and only marks `done` after an evidence-backed `VERDICT: PASS`.
 
 ### 4. Multi-Tier 1M Model Rotation Policy
 - **Frontier (`1M` window, `800k` safe budget):** Architecture, planning, high-ambiguity debugging (`gemini-4-hydrogen`, `gemini-4-neon`).
@@ -85,7 +85,7 @@ Replaces brittle 200k hard ceilings with declarative per-model profiles (`Contex
 - **Anti-false-pause:** a `$0` fix, test or retry inside an already approved goal is never a reason to stop; a false pause is automatically reversed by the pusher loop (up to 2 attempts, with a log entry) and the agent continues.
 
 ### 6. Deterministic Quality & Security Gates
-- **UB-Mode Discipline:** *First Make it Work* (TDD, 100% green tests) → *Then Make it Right* (cyclomatic complexity ≤ 10, zero duplication) → *Follow Practice* (zero secret leaks, clean diffs).
+- **UB-Mode Discipline:** *First Make it Work* (TDD, 100% green tests) → *Then Make it Right* (AST-checked function length ≤ 100 lines and cyclomatic complexity ≤ 10; duplication and mutation are separate optional gates) → *Follow Practice* (zero secret leaks, clean diffs).
 - **Verify Skill:** `.claude/skills/verify/SKILL.md` (template in `templates/verify/SKILL.md`) runs the fast end-to-end pre-review check — targeted tests, quality gate, launch/UI/diff/secrets — without the heavy full suite.
 - **Zero-Dependency Secret Guard:** Catches API keys, JWTs, private keys, and cloud tokens before commits or public exports.
 - **Operational Safety Guards:** Declarative daemon/cron registry and lock-gated GPU session leases with guaranteed `finally` teardown.
