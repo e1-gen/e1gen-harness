@@ -163,6 +163,18 @@ e1gen-harness/
 
 ---
 
+## Trajectory Eval & Silent Improvement Loop
+
+- `ops/harness_eval.py` runs five isolated-worktree tasks in modes A (bare), B (one lazily
+  routed canonical MD + verify + tool guard) and C (all four MD together), then writes a
+  six-stage BEFORE -> AFTER table and local `state/harness_eval_report.md` (use `--fake` for
+  deterministic offline tests, `--workers N` for real model runs).
+- `ops/harness_improve.py` silently turns real trace/token leaks into regression cases in
+  `ops/harness_eval_cases.jsonl`; `--dry-run` writes nothing, `--apply` refreshes local
+  `state/harness_audit.md`; acceptance requires an independent PASS plus strictly better eval
+  metrics, otherwise revert. Ablation tests whether old MD rules can be removed safely.
+- Protocol: [docs/HARNESS_IMPROVEMENT_LOOP.md](docs/HARNESS_IMPROVEMENT_LOOP.md).
+
 ## Testing
 
 ```bash

@@ -1,0 +1,2 @@
+{"id":"seed000000001","kind":"extra_read","stage":"extra_read","tool_name":"read","thread_id":"","ts":"","raw_bytes":0,"sent_bytes":0,"source":"seed","created":"2026-01-01","expect":"soft hint after >2 full reads; no full re-read"}
+{"id":"seed000000002","kind":"cache_drop","reason":"prefix","source":"seed","session":"seed","model":"demo","turn":3,"input":50000,"cache_read":0,"created":"2026-01-01","expect":"cache hit >=50% after turn 2 or explained exception"}

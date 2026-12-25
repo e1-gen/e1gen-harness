@@ -2,6 +2,7 @@
 
 > Canonical security state, not a diary. Move stale details to `docs/SECURITY_history.md`
 > (never read by default, never delete). Limit: <= 4096 B / <= 80 lines.
+Before opening a private repo in public, audit `SECURITY.md`.
 
 ## Threats (what we defend)
 | Threat | Rule |

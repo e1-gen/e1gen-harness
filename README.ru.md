@@ -49,6 +49,18 @@ agent-harness rotate "independent QA code review"    # подбор модели
 agent-harness guard .                                # сканер утечек секретов
 ```
 
+## Eval траекторий и тихая петля самоулучшения
+
+- `ops/harness_eval.py` — 5 задач в изолированных worktree в режимах A (голый), B (один
+  лениво выбранный канон + verify + tool guard) и C (все 4 MD вместе); локальная 6-этапная
+  таблица ДО → ПОСЛЕ в `state/harness_eval_report.md` (`--fake` для офлайн-тестов,
+  `--workers N` для реальных прогонов).
+- `ops/harness_improve.py` — тихо превращает реальные утечки трассы и токенов в регресс-кейсы
+  `ops/harness_eval_cases.jsonl`; `--dry-run` ничего не пишет, `--apply` обновляет локальный
+  `state/harness_audit.md`; гейт принятия: независимый PASS + строгое улучшение метрик, иначе
+  откат. Абляция проверяет, можно ли безопасно удалить старые MD-правила.
+- Протокол: [docs/HARNESS_IMPROVEMENT_LOOP.md](docs/HARNESS_IMPROVEMENT_LOOP.md).
+
 ## Лицензия
 
 [MIT License](LICENSE).
