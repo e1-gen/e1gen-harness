@@ -91,8 +91,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 0 if issues == 0 else 1
 
 
-def _guard_file(target: Path) -> int:
-    findings = scan_file(target)
+def _guard_file(target: Path, terms_file: str | None = None) -> int:
+    findings = scan_file(target, terms_file=terms_file)
     if not findings:
         print(f"OK: No secrets in {target}")
         return 0
@@ -102,8 +102,8 @@ def _guard_file(target: Path) -> int:
     return 2
 
 
-def _guard_dir(target: Path) -> int:
-    results = scan_directory(target)
+def _guard_dir(target: Path, terms_file: str | None = None) -> int:
+    results = scan_directory(target, terms_file=terms_file)
     if not results:
         print(f"OK: Scanned {target} — 0 secrets found.")
         return 0
@@ -116,11 +116,12 @@ def _guard_dir(target: Path) -> int:
 
 
 def cmd_guard(args: argparse.Namespace) -> int:
-    """Scan directory or file for credentials."""
+    """Scan directory or file for credentials and PII."""
     target = Path(args.target or ".").resolve()
+    terms_file = getattr(args, "terms_file", None)
     if target.is_file():
-        return _guard_file(target)
-    return _guard_dir(target)
+        return _guard_file(target, terms_file)
+    return _guard_dir(target, terms_file)
 
 
 def cmd_budget(args: argparse.Namespace) -> int:
@@ -224,6 +225,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_guard = sub.add_parser("guard", help="Scan for secret leaks")
     p_guard.add_argument("target", nargs="?", default=".", help="File or directory to scan")
+    p_guard.add_argument("--terms-file", "--terms", dest="terms_file",
+                         help="Optional newline-separated custom terms file")
 
     p_bud = sub.add_parser("budget", help="Check token context budget")
     p_bud.add_argument("tokens", type=int, help="Current token count")
