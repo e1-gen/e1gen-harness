@@ -276,7 +276,7 @@ def read_eval_result(path: Path) -> dict:
     except ValueError:
         return {}
     by_mode = data.get("by_mode") if isinstance(data, dict) else None
-    if not isinstance(by_mode, dict) or not by_mode:
+    if not isinstance(by_mode, dict):
         return {}
     key, _other, before, after = _eval_pair(by_mode)
     if key is None:

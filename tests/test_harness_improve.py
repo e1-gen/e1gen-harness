@@ -129,6 +129,7 @@ class DbAndGateTest(unittest.TestCase):
         valid_verdicts = (
             "VERDICT: PASS (0 failed tests)",
             "MiMo VERDICT: PASS\nfailed tests: 0",
+            "VERDICT: FAIL\nVERDICT: PASS",
             "PASS",
         )
         for verdict in valid_verdicts:
@@ -137,6 +138,7 @@ class DbAndGateTest(unittest.TestCase):
         invalid_verdicts = (
             "VERDICT: FAIL",
             "VERDICT: FAIL (0 failed tests)",
+            "VERDICT: PASS\nVERDICT: FAIL",
             "0 failed tests, looks fine",
             "",
         )
