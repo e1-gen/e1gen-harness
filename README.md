@@ -149,7 +149,8 @@ e1gen-harness/
 │   ├── memory/                 # Memory router, git sync engine, bounded HANDOFF manager
 │   ├── policies/               # 1M-context multi-tier model catalog & rotation policy
 │   ├── quality/                # UB-Mode quality gate runner
-│   └── scout/                  # Scout reconnaissance & line-verified citation engine
+│   ├── scout/                  # Scout reconnaissance & line-verified citation engine
+│   └── ops/                    # Incident alert router & closed-loop CVE watcher
 ├── bb/                         # Multi-agent orchestrator instructions & presets
 ├── config/                     # Agent configurations & reusable skills
 ├── docs/                       # Architecture, context budget, hooks & QA docs
@@ -175,12 +176,29 @@ e1gen-harness/
   metrics, otherwise revert. Ablation tests whether old MD rules can be removed safely.
 - Protocol: [docs/HARNESS_IMPROVEMENT_LOOP.md](docs/HARNESS_IMPROVEMENT_LOOP.md).
 
+## Incident Loop: Alert Router & CVE Watch
+
+- `agent_harness/ops/alert_router.py` reads blocked/deduped journals, probes
+  configured sites, checks disk/backups, deduplicates, batches alerts and
+  escalations per recipient in one message per `--once`, and `--resolve` closes
+  stale journal alerts. Secrets are scrubbed from `safe_excerpt`.
+- `agent_harness/ops/cve_watch.py` scans lockfiles via OSV.dev, tracks
+  `first_seen_at`, reminds every 24h while active, fires a deduplicated task
+  hook for CRITICAL and patched HIGH in active repos, and escalates CRITICAL
+  older than 24h or patched HIGH older than 72h.
+- Recipients, sites, roots, hooks and thresholds come from JSON config and
+  environment variables; both modules are portable CLIs
+  (`agent-harness alerts`, `agent-harness cve-watch`, or `python3 -m`).
+- Details: [docs/INCIDENT_LOOP.md](docs/INCIDENT_LOOP.md).
+
 ## Testing
 
 ```bash
 python3 -m unittest discover -s tests -v
 python3 scripts/doc_budget.py   # <= 4096 bytes / <= 80 lines for canonical templates
 agent-harness guard .           # zero-leak secret scan
+python3 -m agent_harness.ops.alert_router --dry-run --config router.json
+python3 -m agent_harness.ops.cve_watch --dry --json --root ./project --config watch.json
 ```
 
 ---

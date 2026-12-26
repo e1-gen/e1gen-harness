@@ -16,6 +16,7 @@ from agent_harness.guards.context_guard import ContextGuard, WINDOW_PROFILES
 from agent_harness.guards.secret_guard import scan_directory, scan_file
 from agent_harness.memory.router import MemoryRouter
 from agent_harness.memory.sync import MemorySyncer
+from agent_harness.ops import alert_router, cve_watch
 from agent_harness.policies.models import ModelRotationPolicy
 from agent_harness.quality.ub_mode import UBModeQualityGate
 from agent_harness.scout.engine import extract_targeted_snippets, verify_citation
@@ -257,12 +258,20 @@ def _build_parser() -> argparse.ArgumentParser:
     p_qual.add_argument("--root", help="Project root to evaluate")
     p_qual.add_argument("--no-tests", action="store_true", help="Skip running unit tests")
 
+    sub.add_parser("alerts", help="Run the portable incident alert router")
+    sub.add_parser("cve-watch", help="Run the closed-loop CVE watcher")
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
+    raw_argv = sys.argv[1:] if argv is None else list(argv)
+    if raw_argv and raw_argv[0] == "alerts":
+        return alert_router.main(raw_argv[1:])
+    if raw_argv and raw_argv[0] == "cve-watch":
+        return cve_watch.main(raw_argv[1:])
     parser = _build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
     if not args.command:
         parser.print_help()
         return 0

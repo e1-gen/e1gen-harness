@@ -61,6 +61,18 @@ agent-harness guard .                                # сканер утечек
   откат. Абляция проверяет, можно ли безопасно удалить старые MD-правила.
 - Протокол: [docs/HARNESS_IMPROVEMENT_LOOP.md](docs/HARNESS_IMPROVEMENT_LOOP.md).
 
+## Контур инцидентов: алерты и CVE-сторож
+
+- `agent_harness/ops/alert_router.py` — журнал blocked/deduped, HTTP/диск/бэкапы,
+  дедуп, батч алертов и эскалаций одному получателю одним сообщением за `--once`,
+  `--resolve` закрывает протухшие журнальные алерты, `safe_excerpt` чистит секреты.
+- `agent_harness/ops/cve_watch.py` — скан lock/manifest через OSV.dev, `first_seen_at`,
+  напоминания каждые 24ч пока активно, дедуплицированный hook создания задач для
+  CRITICAL и patched HIGH в активных репо, эскалация CRITICAL > 24ч / patched HIGH > 72ч.
+- Получатели, сайты, корни, hook и пороги — через JSON конфиг и env; CLI:
+  `agent-harness alerts`, `agent-harness cve-watch` или `python3 -m`.
+- Подробно: [docs/INCIDENT_LOOP.md](docs/INCIDENT_LOOP.md).
+
 ## Лицензия
 
 [MIT License](LICENSE).
