@@ -11,3 +11,9 @@
 - Added shared `agent_harness/ops/common.py`, CLI entry points, tests, and
   `docs/INCIDENT_LOOP.md`; verified with full pytest, `scripts/doc_budget.py`,
   and the cold-audit guard.
+
+## 2026-12-26 19:22 — OPS — keyed alert resolve and journal event suppression (agent)
+
+- `alert_router --resolve [KEY]` now closes stale journal alerts by default or
+  one explicit alert key, suppressing its journal event until a newer event
+  timestamp appears; docs and regression tests updated.

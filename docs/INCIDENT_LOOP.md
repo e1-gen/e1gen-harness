@@ -24,7 +24,8 @@ Behavior:
 - Batches every due alert and escalation for one recipient into a single message
   per `--once` run.
 - `--resolve` reports and closes stale journal alerts older than the freshness
-  window and removes them from state.
+  window and removes them from state. `--resolve KEY` closes one specific
+  alert key and suppresses that journal event until a newer event appears.
 - `safe_excerpt` scrubs tokens/passwords and truncates all message summaries.
 - Config: `--config router.json` or `ALERT_ROUTER_CONFIG`; env overrides include
   `ALERT_ROUTER_RECIPIENTS` (JSON map), `ALERT_ROUTER_SITES` (JSON list),
@@ -51,6 +52,7 @@ Example config:
 python3 -m agent_harness.ops.alert_router --once --config router.json
 python3 -m agent_harness.ops.alert_router --dry-run --config router.json
 python3 -m agent_harness.ops.alert_router --once --resolve --config router.json
+python3 -m agent_harness.ops.alert_router --once --resolve journal:B_prod_data:job.py:failure --config router.json
 ```
 
 ## Closed-Loop CVE Watcher

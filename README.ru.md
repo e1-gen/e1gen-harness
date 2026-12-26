@@ -65,7 +65,8 @@ agent-harness guard .                                # сканер утечек
 
 - `agent_harness/ops/alert_router.py` — журнал blocked/deduped, HTTP/диск/бэкапы,
   дедуп, батч алертов и эскалаций одному получателю одним сообщением за `--once`,
-  `--resolve` закрывает протухшие журнальные алерты, `safe_excerpt` чистит секреты.
+  `--resolve` закрывает протухшие журнальные алерты, `--resolve KEY` — конкретный
+  алерт, `safe_excerpt` чистит секреты.
 - `agent_harness/ops/cve_watch.py` — скан lock/manifest через OSV.dev, `first_seen_at`,
   напоминания каждые 24ч пока активно, дедуплицированный hook создания задач для
   CRITICAL и patched HIGH в активных репо, эскалация CRITICAL > 24ч / patched HIGH > 72ч.

@@ -479,6 +479,65 @@ class AlertRouterRunOnceTest(unittest.TestCase):
             self.assertIn(old_key, clean["resolved"])
             self.assertEqual(ar.load_state(state_path)["alerts"], {})
 
+    def test_explicit_resolve_key_suppresses_same_event_and_reappears_on_new(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / "state.json"
+            journal = Path(tmp) / "journal.jsonl"
+            backup = Path(tmp) / "backup.jsonl"
+            cfg = make_cfg(disk_path=None)
+            key = ar.alert_key("B_prod_data", "job.py", "fresh failure")
+            event = {"status": "blocked", "class": "B_prod_data",
+                     "ts": ar.common.iso(NOW), "source": "job.py",
+                     "text": "fresh failure"}
+            write_jsonl(journal, [event])
+            sent = []
+
+            def sender(target, text):
+                sent.append((target, text))
+                return True
+
+            first = ar.run_once(
+                now=NOW, state_path=state_path, journal_paths=(journal,),
+                backup_journal=backup, config=cfg, sender=sender,
+                site_probe=lambda host: {"status": 200},
+                disk_free_bytes=10 ** 12)
+            self.assertIn(key, first["active"])
+            self.assertEqual(len(sent), 1)
+            sent.clear()
+
+            closed_at = NOW + timedelta(hours=1)
+            closed = ar.run_once(
+                now=closed_at, state_path=state_path, journal_paths=(journal,),
+                backup_journal=backup, config=cfg, resolve=key, sender=sender,
+                site_probe=lambda host: {"status": 200},
+                disk_free_bytes=10 ** 12)
+            self.assertIn(key, closed["resolved"])
+            self.assertNotIn(key, closed["active"])
+            self.assertEqual(closed["plan"], [])
+            state = ar.load_state(state_path)
+            self.assertEqual(state["alerts"], {})
+            self.assertEqual(state["closed"][key], ar.common.iso(closed_at))
+            sent.clear()
+
+            suppressed = ar.run_once(
+                now=NOW + timedelta(hours=2), state_path=state_path,
+                journal_paths=(journal,), backup_journal=backup, config=cfg,
+                sender=sender, site_probe=lambda host: {"status": 200},
+                disk_free_bytes=10 ** 12)
+            self.assertEqual(suppressed["active"], [])
+            self.assertEqual(sent, [])
+
+            newer = dict(event, ts=ar.common.iso(NOW + timedelta(hours=3)))
+            write_jsonl(journal, [newer])
+            recurrence = ar.run_once(
+                now=NOW + timedelta(hours=3, seconds=1), state_path=state_path,
+                journal_paths=(journal,), backup_journal=backup, config=cfg,
+                sender=sender, site_probe=lambda host: {"status": 200},
+                disk_free_bytes=10 ** 12)
+            self.assertIn(key, recurrence["active"])
+            self.assertEqual(len(sent), 1)
+            self.assertIn(key, ar.load_state(state_path)["alerts"])
+
 
 class AlertRouterCliTest(unittest.TestCase):
     def test_cli_dry_run_and_resolve_and_locked(self):
@@ -521,9 +580,13 @@ class AlertRouterCliTest(unittest.TestCase):
     def test_parse_args_defaults(self):
         args = ar.parse_args(["--once", "--resolve"])
         self.assertTrue(args.once)
-        self.assertTrue(args.resolve)
+        self.assertEqual(args.resolve, "*")
         self.assertFalse(args.dry_run)
         self.assertIsNone(args.config)
+        keyed = ar.parse_args(["--once", "--resolve",
+                               "journal:B_prod_data:job.py:fresh failure"])
+        self.assertEqual(keyed.resolve,
+                         "journal:B_prod_data:job.py:fresh failure")
 
 
 if __name__ == "__main__":

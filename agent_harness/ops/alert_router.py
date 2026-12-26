@@ -5,9 +5,10 @@ Reads blocked/deduped journal records, probes configured sites, checks free
 disk space and backup freshness, deduplicates alerts per incident key, and
 batches all due alerts and escalations for one recipient into a single message
 per ``--once`` run. ``--resolve`` closes stale journal alerts older than the
-freshness window. Targets, recipients, thresholds and the delivery command are
-loaded from JSON config and environment variables; no private hosts, threads
-or paths are built in.
+freshness window, and ``--resolve KEY`` closes one specific alert key
+(suppressing that journal event until a newer event appears). Targets,
+recipients, thresholds and the delivery command are loaded from JSON config
+and environment variables; no private hosts, threads or paths are built in.
 """
 from __future__ import annotations
 
@@ -499,7 +500,7 @@ def is_due(last_sent, now, dedup_seconds):
 
 
 def empty_state():
-    return {"version": 1, "updated_at": None, "alerts": {}}
+    return {"version": 1, "updated_at": None, "alerts": {}, "closed": {}}
 
 
 def load_state(path):
@@ -512,7 +513,16 @@ def load_state(path):
         for key, value in raw_alerts.items():
             if isinstance(value, dict):
                 alerts[str(key)] = value
-    return {"version": 1, "updated_at": data.get("updated_at"), "alerts": alerts}
+    raw_closed = data.get("closed")
+    closed = {}
+    if isinstance(raw_closed, dict):
+        for key, value in raw_closed.items():
+            if isinstance(value, str):
+                closed[str(key)] = value
+    return {
+        "version": 1, "updated_at": data.get("updated_at"),
+        "alerts": alerts, "closed": closed,
+    }
 
 
 def write_state(path, state):
@@ -639,12 +649,62 @@ def _disk_free(disk_free_bytes, disk_path):
     return shutil.disk_usage(disk_path).free
 
 
-def _resolved_keys(previous, incidents, journal_paths, now, config, resolve):
+def _resolve_request(resolve):
     if not resolve:
+        return False, []
+    if isinstance(resolve, str):
+        return True, ([] if resolve == "*" else [resolve])
+    if isinstance(resolve, (list, tuple, set)):
+        return True, [str(item) for item in resolve if item]
+    return True, []
+
+
+def _apply_closed(incidents, closed, explicit):
+    for key in explicit:
+        incidents.pop(key, None)
+    for key in list(incidents):
+        if not key.startswith("journal:"):
+            continue
+        closed_at = common.parse_time(closed.get(key))
+        event_ts = incidents[key].get("ts")
+        if closed_at is not None and event_ts is not None and event_ts <= closed_at:
+            incidents.pop(key, None)
+
+
+def _prune_closed(closed, now, config):
+    horizon = max(1, int(config["journal_fresh_seconds"])) * 2
+    kept = {}
+    for key, raw in closed.items():
+        stamp = common.parse_time(raw)
+        if stamp is None:
+            continue
+        if (now - stamp).total_seconds() <= horizon:
+            kept[key] = common.iso(stamp)
+    return kept
+
+
+def _resolved_keys(previous, incidents, journal_paths, now, config, resolve):
+    auto_expire, _ = _resolve_request(resolve)
+    if not auto_expire:
         return []
     expired = expired_journal_keys(journal_paths, now, config)
     prior = {key for key in previous if key.startswith("journal:")}
     return sorted((expired | prior) - set(incidents))
+
+
+def _apply_resolution(incidents, previous_state, journal_paths, now,
+                      config, resolve):
+    previous = previous_state["alerts"]
+    closed = previous_state.get("closed") or {}
+    _, explicit = _resolve_request(resolve)
+    _apply_closed(incidents, closed, explicit)
+    resolved = _resolved_keys(
+        previous, incidents, journal_paths, now, config, resolve)
+    resolved = sorted(set(resolved) | set(explicit))
+    new_closed = _prune_closed(closed, now, config)
+    for key in explicit:
+        new_closed[key] = common.iso(now)
+    return resolved, new_closed
 
 
 def run_once(now=None, *, state_path, journal_paths, backup_journal, dry=False,
@@ -659,17 +719,19 @@ def run_once(now=None, *, state_path, journal_paths, backup_journal, dry=False,
     free = _disk_free(disk_free_bytes, disk_path) if disk_path else 0
     incidents = build_incidents(
         now, journal_paths, backup_journal, probe, free, config)
-    previous = load_state(state_path)["alerts"]
-    resolved = _resolved_keys(
-        previous, incidents, journal_paths, now, config, resolve)
-    plan, new_alerts = _plan_all(incidents, previous, now, config)
+    previous_state = load_state(state_path)
+    resolved, new_closed = _apply_resolution(
+        incidents, previous_state, journal_paths, now, config, resolve)
+    plan, new_alerts = _plan_all(incidents, previous_state["alerts"], now, config)
     results = []
     if not dry:
         send = sender if sender is not None else common.command_sender(
             config.get("send_command"))
         results = _send_batches(batch_plan(plan), new_alerts, now, send)
-        write_state(state_path, {
-            "version": 1, "updated_at": common.iso(now), "alerts": new_alerts})
+        state = {"version": 1, "updated_at": common.iso(now), "alerts": new_alerts}
+        if new_closed:
+            state["closed"] = new_closed
+        write_state(state_path, state)
     return {
         "generated_at": common.iso(now), "dry": bool(dry),
         "state_path": str(state_path), "active": sorted(incidents),
@@ -684,8 +746,9 @@ def parse_args(argv=None):
                         help="show the JSON plan without sending or writing state")
     parser.add_argument("--once", action="store_true",
                         help="single run (cron mode; always single-run)")
-    parser.add_argument("--resolve", action="store_true",
-                        help="close stale journal alerts older than freshness window")
+    parser.add_argument("--resolve", nargs="?", const="*", default=None,
+                        metavar="KEY",
+                        help="close stale journal alerts (optionally one KEY)")
     parser.add_argument("--state-dir", default=None, help="state directory")
     parser.add_argument("--config", default=None, help="path to JSON config")
     parser.add_argument("--disk-path", default=None, help="path to check for free space")
